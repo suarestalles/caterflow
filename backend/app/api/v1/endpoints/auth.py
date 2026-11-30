@@ -10,6 +10,7 @@ from app.api.v1.deps import (
 )
 from app.db.session import get_db
 from app.models.tenant import Tenant
+from app.repositories import auth as auth_repository
 from app.schemas.auth import (
     LoginRequest,
     PlatformLoginRequest,
@@ -38,7 +39,6 @@ from app.services.refresh_tokens import (
     InactiveSessionError,
     InvalidRefreshTokenError,
     RefreshTokenReuseError,
-    create_refresh_token,
     create_session_tokens,
     revoke_refresh_token,
     rotate_refresh_token,
@@ -268,6 +268,11 @@ def get_tenant_session(
             detail="Tenant session is no longer valid.",
         )
 
+    available_tenants = auth_repository.get_active_tenants_for_user(
+        db,
+        auth.user.id,
+    )
+
     return TenantSessionResponse(
         user=UserSessionResponse(
             id=auth.user.id,
@@ -278,6 +283,13 @@ def get_tenant_session(
             id=tenant.id,
             name=tenant.name,
         ),
+        available_tenants=[
+            TenantSessionInfo(
+                id=item.id,
+                name=item.name,
+            )
+            for item in available_tenants
+        ],
     )
 
 

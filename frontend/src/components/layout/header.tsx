@@ -34,7 +34,7 @@ export function Header({ onToggleSidebar }: HeaderProps) {
 
     try {
       await logout();
-      router.replace("/platform/login");
+      router.replace("/login");
     } finally {
       setIsLoggingOut(false);
     }

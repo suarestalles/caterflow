@@ -514,3 +514,126 @@ def test_switch_tenant_without_membership_preserves_current_session(
     )
 
     assert me_response.status_code == 200
+
+
+def test_get_session_returns_available_tenants_for_single_tenant(
+    client,
+    db_session,
+):
+    user = create_user(db_session)
+    tenant = create_tenant(db_session)
+    add_membership(db_session, user, tenant)
+
+    access_token, _ = create_session_tokens(
+        db=db_session,
+        user_id=user.id,
+        tenant_id=tenant.id,
+    )
+
+    response = client.get(
+        "/api/v1/auth/me",
+        headers={
+            "Authorization": f"Bearer {access_token}",
+        },
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["tenant"]["id"] == str(tenant.id)
+    assert data["available_tenants"] == [
+        {
+            "id": str(tenant.id),
+            "name": tenant.name,
+        }
+    ]
+
+
+def test_get_session_returns_all_available_tenants(
+    client,
+    db_session,
+):
+    user = create_user(db_session)
+
+    tenant_a = create_tenant(db_session, "Catering Alpha")
+    tenant_b = create_tenant(db_session, "Catering Beta")
+
+    add_membership(db_session, user, tenant_a)
+    add_membership(db_session, user, tenant_b)
+
+    access_token, _ = create_session_tokens(
+        db=db_session,
+        user_id=user.id,
+        tenant_id=tenant_a.id,
+    )
+
+    response = client.get(
+        "/api/v1/auth/me",
+        headers={
+            "Authorization": f"Bearer {access_token}",
+        },
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["tenant"]["id"] == str(tenant_a.id)
+
+    returned_tenants = {
+        item["id"]: item["name"]
+        for item in data["available_tenants"]
+    }
+
+    assert returned_tenants == {
+        str(tenant_a.id): "Catering Alpha",
+        str(tenant_b.id): "Catering Beta",
+    }
+
+
+def test_get_session_excludes_inactive_tenants(
+    client,
+    db_session,
+):
+    user = create_user(db_session)
+
+    active_tenant = create_tenant(
+        db_session,
+        "Active Catering",
+    )
+
+    inactive_tenant = create_tenant(
+        db_session,
+        "Inactive Catering",
+        active=False,
+    )
+
+    add_membership(db_session, user, active_tenant)
+    add_membership(db_session, user, inactive_tenant)
+
+    access_token, _ = create_session_tokens(
+        db=db_session,
+        user_id=user.id,
+        tenant_id=active_tenant.id,
+    )
+
+    response = client.get(
+        "/api/v1/auth/me",
+        headers={
+            "Authorization": f"Bearer {access_token}",
+        },
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["tenant"]["id"] == str(active_tenant.id)
+
+    assert data["available_tenants"] == [
+        {
+            "id": str(active_tenant.id),
+            "name": "Active Catering",
+        }
+    ]

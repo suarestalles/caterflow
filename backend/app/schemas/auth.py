@@ -64,6 +64,9 @@ class TenantSelectionRequest(BaseModel):
 class TenantSessionResponse(BaseModel):
     user: UserSessionResponse
     tenant: TenantSessionInfo
+    available_tenants: list[TenantSessionInfo] = Field(
+        default_factory=list,
+    )
 
 
 class PlatformSessionResponse(BaseModel):
