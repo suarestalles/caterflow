@@ -84,7 +84,8 @@ export function setAuthCookies(
   });
 }
 
-export function clearAuthCookies(response: NextResponse) {
+
+function clearSessionCookies(response: NextResponse) {
   response.cookies.set(AUTH_COOKIES.access, "", {
     ...cookieSecurity,
     path: "/",
@@ -102,13 +103,21 @@ export function clearAuthCookies(response: NextResponse) {
     path: "/",
     maxAge: 0,
   });
-
-  response.cookies.set(AUTH_COOKIES.selection, "", {
-  ...cookieSecurity,
-  path: "/",
-  maxAge: 0,
-});
 }
+
+function clearSelectionCookie(response: NextResponse) {
+  response.cookies.set(AUTH_COOKIES.selection, "", {
+    ...cookieSecurity,
+    path: "/",
+    maxAge: 0,
+  });
+}
+
+export function clearAuthCookies(response: NextResponse) {
+  clearSessionCookies(response);
+  clearSelectionCookie(response);
+}
+
 
 async function backendError(response: Response) {
   try {
@@ -221,6 +230,10 @@ export async function handleLogin(
       requires_tenant_selection: false,
     });
 
+    clearAuthCookies(response);
+    clearSessionCookies(response);
+    clearSelectionCookie(response);
+
     setAuthCookies(
       response,
       {
@@ -238,6 +251,7 @@ export async function handleLogin(
 
   const response = NextResponse.json({ authenticated: true });
 
+  clearAuthCookies(response);
   setAuthCookies(response, tokens, "platform");
 
   return response;
@@ -481,12 +495,7 @@ export async function handleSelectTenant(request: Request) {
 
   const response = NextResponse.json({ authenticated: true });
 
-  response.cookies.set(AUTH_COOKIES.selection, "", {
-    ...cookieSecurity,
-    path: "/",
-    maxAge: 0,
-  });
-
+  clearAuthCookies(response);
   setAuthCookies(response, tokens, "tenant");
 
   return response;

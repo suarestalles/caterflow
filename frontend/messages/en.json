@@ -16,7 +16,9 @@
     "company": "My company",
     "administrator": "Administrator",
     "search": "Search",
-    "notifications": "Notifications"
+    "notifications": "Notifications",
+    "logout": "Sign out",
+    "loggingOut": "Signing out..."
   },
   "Dashboard": {
     "title": "Dashboard",

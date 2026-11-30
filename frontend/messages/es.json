@@ -16,7 +16,9 @@
     "company": "Mi empresa",
     "administrator": "Administrador",
     "search": "Buscar",
-    "notifications": "Notificaciones"
+    "notifications": "Notificaciones",
+    "logout": "Cerrar sesión",
+    "loggingOut": "Cerrando sesión..."
   },
   "Dashboard": {
     "title": "Panel principal",

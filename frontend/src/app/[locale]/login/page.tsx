@@ -61,14 +61,29 @@ export default function LoginPage() {
       }
 
       if (result.requires_tenant_selection) {
-        sessionStorage.setItem(
-          "caterflow_tenant_options",
-          JSON.stringify(result.tenants),
-        );
+        try {
+          if (
+            !Array.isArray(result.tenants) ||
+            result.tenants.length === 0
+          ) {
+            setError(t("unexpectedError"));
+            return;
+          }
+
+          sessionStorage.setItem(
+            "caterflow_tenant_options",
+            JSON.stringify(result.tenants),
+          );
+        } catch {
+          setError(t("unexpectedError"));
+          return;
+        }
 
         router.replace("/select-tenant");
         return;
       }
+
+      sessionStorage.removeItem("caterflow_tenant_options");
 
       const authenticated = await reloadSession();
 

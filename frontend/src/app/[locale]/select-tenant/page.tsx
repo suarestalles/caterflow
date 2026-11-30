@@ -1,6 +1,13 @@
+
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/providers/auth-provider";
@@ -10,63 +17,85 @@ type TenantOption = {
   name: string;
 };
 
+const STORAGE_KEY = "caterflow_tenant_options";
+
+function subscribeToTenantOptions(callback: () => void) {
+  window.addEventListener("storage", callback);
+
+  return () => {
+    window.removeEventListener("storage", callback);
+  };
+}
+
+function getTenantOptionsSnapshot(): string {
+  try {
+    return window.sessionStorage.getItem(STORAGE_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function getTenantOptionsServerSnapshot(): null {
+  return null;
+}
+
+function parseTenantOptions(value: string | null): TenantOption[] {
+  if (!value) {
+    return [];
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(value);
+
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+
+    return parsed.filter(
+      (item): item is TenantOption =>
+        typeof item === "object" &&
+        item !== null &&
+        typeof item.id === "string" &&
+        typeof item.name === "string",
+    );
+  } catch {
+    return [];
+  }
+}
+
 export default function SelectTenantPage() {
   const t = useTranslations("TenantSelection");
   const router = useRouter();
   const { reloadSession } = useAuth();
 
-  const [tenants] = useState<TenantOption[]>(() => {
-    try {
-      const stored = sessionStorage.getItem("caterflow_tenant_options");
-      return stored ? (JSON.parse(stored) as TenantOption[]) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [tenantId, setTenantId] = useState(
-    () => tenants[0]?.id ?? "",
+  const storedTenants = useSyncExternalStore(
+    subscribeToTenantOptions,
+    getTenantOptionsSnapshot,
+    getTenantOptionsServerSnapshot,
   );
-  const [isLoading, setIsLoading] = useState(false);
+
+  const tenants = useMemo(
+    () => parseTenantOptions(storedTenants),
+    [storedTenants],
+  );
+
+  const [tenantId, setTenantId] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  // useEffect(() => {
-  //   try {
-  //     const stored = sessionStorage.getItem("caterflow_tenant_options");
-
-  //     if (!stored) {
-  //       router.replace("/login");
-  //       return;
-  //     }
-
-  //     const parsed = JSON.parse(stored) as TenantOption[];
-
-  //     if (!Array.isArray(parsed) || parsed.length === 0) {
-  //       router.replace("/login");
-  //       return;
-  //     }
-
-  //     setTenants(parsed);
-  //     setTenantId(parsed[0].id);
-  //   } catch {
-  //     router.replace("/login");
-  //   } finally {
-  //     setIsLoading(false);
-  //   }
-  // }, [router]);
-
   useEffect(() => {
-    if (tenants.length === 0) {
+    if (storedTenants !== null && tenants.length === 0) {
       router.replace("/login");
     }
-  }, [router, tenants.length]);
+  }, [router, storedTenants, tenants.length]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
 
-    if (!tenantId) {
+    const selectedTenantId = tenantId || tenants[0]?.id;
+
+    if (!selectedTenantId) {
       setError(t("required"));
       return;
     }
@@ -81,7 +110,7 @@ export default function SelectTenantPage() {
         },
         credentials: "same-origin",
         body: JSON.stringify({
-          tenant_id: tenantId,
+          tenant_id: selectedTenantId,
         }),
       });
 
@@ -92,7 +121,7 @@ export default function SelectTenantPage() {
         return;
       }
 
-      sessionStorage.removeItem("caterflow_tenant_options");
+      window.sessionStorage.removeItem(STORAGE_KEY);
 
       const authenticated = await reloadSession();
 
@@ -106,12 +135,11 @@ export default function SelectTenantPage() {
     } catch {
       setError(t("unexpectedError"));
     } finally {
-      setIsLoading(false);
       setIsSubmitting(false);
     }
   }
 
-  if (isLoading) {
+  if (storedTenants === null) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-background">
         <div
@@ -152,7 +180,7 @@ export default function SelectTenantPage() {
             <select
               id="tenant"
               required
-              value={tenantId}
+              value={tenantId || tenants[0]?.id || ""}
               onChange={(event) => setTenantId(event.target.value)}
               className="h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary"
             >
@@ -183,7 +211,10 @@ export default function SelectTenantPage() {
 
           <button
             type="button"
-            onClick={() => router.replace("/login")}
+            onClick={() => {
+              window.sessionStorage.removeItem(STORAGE_KEY);
+              router.replace("/login");
+            }}
             className="text-sm text-muted-foreground transition hover:text-foreground"
           >
             {t("backToLogin")}

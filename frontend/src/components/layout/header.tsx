@@ -1,9 +1,11 @@
 
 "use client";
 
-import { Bell, Menu, Search } from "lucide-react";
+import { Bell, LogOut, Menu, Search } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { usePathname, useRouter } from "@/i18n/navigation";
+import { useState } from "react";
+import { useAuth } from "@/providers/auth-provider";
 
 const languages = [
   { code: "es", label: "ES" },
@@ -19,7 +21,24 @@ export function Header({ onToggleSidebar }: HeaderProps) {
   const t = useTranslations("Header");
   const locale = useLocale();
   const pathname = usePathname();
+
+  const { logout } = useAuth();
   const router = useRouter();
+
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  async function handleLogout() {
+    if (isLoggingOut) return;
+
+    setIsLoggingOut(true);
+
+    try {
+      await logout();
+      router.replace("/platform/login");
+    } finally {
+      setIsLoggingOut(false);
+    }
+  }
 
   function handleLocaleChange(newLocale: string) {
     router.replace(pathname, {
@@ -91,6 +110,19 @@ export function Header({ onToggleSidebar }: HeaderProps) {
             </p>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={() => void handleLogout()}
+          disabled={isLoggingOut}
+          className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+          title={t("logout")}
+        >
+          <LogOut className="size-4" />
+          <span className="hidden sm:inline">
+            {isLoggingOut ? t("loggingOut") : t("logout")}
+          </span>
+        </button>
       </div>
     </header>
   );
