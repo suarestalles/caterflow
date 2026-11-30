@@ -53,11 +53,13 @@ def create_refresh_token(
 ) -> str:
     raw_token = _generate_token()
 
+    family_id = uuid4()
+
     refresh_token = RefreshToken(
         user_id=user_id,
         tenant_id=tenant_id,
         token_hash=_hash_token(raw_token),
-        family_id=uuid4(),
+        family_id=family_id,
         expires_at=datetime.now(UTC)
         + timedelta(days=settings.refresh_token_expire_days),
     )
@@ -167,6 +169,7 @@ def rotate_refresh_token(
     access_token = create_access_token(
         subject=str(user.id),
         tenant_id=str(tenant_id) if tenant_id is not None else None,
+        session_id=str(stored_token.family_id),
     )
 
     db.commit()

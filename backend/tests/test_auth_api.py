@@ -239,41 +239,6 @@ def test_select_tenant_with_expired_token_returns_unauthorized(
     tenant = create_tenant(db_session)
     add_membership(db_session, user, tenant)
 
-    selection_token = create_tenant_selection(
-        db_session,
-        user.id,
-    )
-
-    response = client.post(
-        "/api/v1/auth/select-tenant",
-        json={
-            "selection_token": selection_token,
-            "tenant_id": str(tenant.id),
-        },
-    )
-
-    assert response.status_code == 401
-
-
-def test_select_tenant_with_access_token_returns_unauthorized(
-    client,
-    db_session,
-):
-    from datetime import UTC, datetime, timedelta
-from uuid import uuid4
-
-from app.core.security import create_tenant_selection_token
-from app.models.tenant_selection_token import TenantSelectionToken
-
-
-def test_select_tenant_with_expired_token_returns_unauthorized(
-    client,
-    db_session,
-):
-    user = create_user(db_session)
-    tenant = create_tenant(db_session)
-    add_membership(db_session, user, tenant)
-
     jti = str(uuid4())
     expired_at = datetime.now(UTC) - timedelta(minutes=1)
 
@@ -296,6 +261,30 @@ def test_select_tenant_with_expired_token_returns_unauthorized(
         "/api/v1/auth/select-tenant",
         json={
             "selection_token": selection_token,
+            "tenant_id": str(tenant.id),
+        },
+    )
+
+    assert response.status_code == 401
+
+
+def test_select_tenant_with_access_token_returns_unauthorized(
+    client,
+    db_session,
+):
+    user = create_user(db_session)
+    tenant = create_tenant(db_session)
+    add_membership(db_session, user, tenant)
+
+    access_token = create_access_token(
+        subject=str(user.id),
+        tenant_id=str(tenant.id),
+    )
+
+    response = client.post(
+        "/api/v1/auth/select-tenant",
+        json={
+            "selection_token": access_token,
             "tenant_id": str(tenant.id),
         },
     )

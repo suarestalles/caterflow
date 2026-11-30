@@ -23,6 +23,7 @@ def create_access_token(
     subject: str,
     tenant_id: str | None = None,
     expires_delta: timedelta | None = None,
+    session_id: str | None = None,
 ) -> str:
     """Create a signed JWT access token."""
     now = datetime.now(UTC)
@@ -41,6 +42,9 @@ def create_access_token(
 
     if tenant_id is not None:
         payload["tenant_id"] = tenant_id
+
+    if session_id is not None:
+        payload["sid"] = session_id
 
     return jwt.encode(
         payload,
