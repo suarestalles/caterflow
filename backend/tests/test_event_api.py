@@ -1,5 +1,6 @@
 
 from datetime import UTC, datetime
+from decimal import Decimal
 from uuid import uuid4
 
 import pytest
@@ -13,6 +14,8 @@ from app.db.session import get_db
 from app.db.tenant_session import TenantSession
 from app.main import app
 from app.models.client import Client
+from app.models.employee import Employee
+from app.models.event_staff_assignment import EventStaffAssignment
 from app.models.membership import Membership
 from app.models.membership_role import MembershipRole
 from app.models.permission import Permission
@@ -195,6 +198,49 @@ def create_persisted_event(
     db_session.add(event)
     db_session.flush()
     return event
+
+def create_in_progress_event(
+    db_session: Session,
+    tenant: Tenant,
+    client: Client,
+):
+    event = create_persisted_event(db_session, tenant, client)
+    event.status = "in_progress"
+    db_session.flush()
+    return event
+
+
+def create_staff_assignment(
+    db_session: Session,
+    tenant: Tenant,
+    event,
+    *,
+    status: str,
+):
+    employee = Employee(
+        tenant_id=tenant.id,
+        name=f"Employee {uuid4()}",
+        employment_type="employee",
+        position="Waiter",
+    )
+    db_session.add(employee)
+    db_session.flush()
+
+    assignment = EventStaffAssignment(
+        tenant_id=tenant.id,
+        event_id=event.id,
+        employee_id=employee.id,
+        position="Waiter",
+        status=status,
+        planned_hours=Decimal("5.00"),
+        compensation_type="hourly",
+        compensation_rate=Decimal("12.50"),
+        planned_compensation=Decimal("62.50"),
+    )
+    db_session.add(assignment)
+    db_session.flush()
+
+    return assignment
 
 
 @pytest.fixture
@@ -496,5 +542,112 @@ def test_events_without_authentication_return_401(db_session):
             response = client.get("/api/v1/events/")
 
         assert response.status_code == 401
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_complete_event_returns_200(
+    db_session,
+    api_client,
+):
+    client, tenant, _ = api_client
+    event_client = create_client_for_tenant(db_session, tenant)
+    event = create_in_progress_event(
+        db_session,
+        tenant,
+        event_client,
+    )
+
+    create_staff_assignment(
+        db_session,
+        tenant,
+        event,
+        status="completed",
+    )
+    create_staff_assignment(
+        db_session,
+        tenant,
+        event,
+        status="cancelled",
+    )
+
+    with client:
+        response = client.post(
+            f"/api/v1/events/{event.id}/complete",
+        )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "completed"
+
+
+def test_complete_event_with_open_assignment_returns_409(
+    db_session,
+    api_client,
+):
+    client, tenant, _ = api_client
+    event_client = create_client_for_tenant(db_session, tenant)
+    event = create_in_progress_event(
+        db_session,
+        tenant,
+        event_client,
+    )
+
+    create_staff_assignment(
+        db_session,
+        tenant,
+        event,
+        status="assigned",
+    )
+
+    with client:
+        response = client.post(
+            f"/api/v1/events/{event.id}/complete",
+        )
+
+    assert response.status_code == 409
+
+
+def test_complete_event_not_in_progress_returns_422(
+    db_session,
+    api_client,
+):
+    client, tenant, _ = api_client
+    event_client = create_client_for_tenant(db_session, tenant)
+    event = create_persisted_event(
+        db_session,
+        tenant,
+        event_client,
+    )
+
+    with client:
+        response = client.post(
+            f"/api/v1/events/{event.id}/complete",
+        )
+
+    assert response.status_code == 422
+
+
+def test_complete_event_without_permission_returns_403(
+    db_session,
+):
+    client, tenant, _ = api_client_factory(
+        db_session,
+        permissions=[PermissionCode.EVENTS_READ],
+    )
+
+    try:
+        event_client = create_client_for_tenant(db_session, tenant)
+        event = create_in_progress_event(
+            db_session,
+            tenant,
+            event_client,
+        )
+
+        with client:
+            response = client.post(
+                f"/api/v1/events/{event.id}/complete",
+            )
+
+        assert response.status_code == 403
     finally:
         app.dependency_overrides.clear()

@@ -12,12 +12,14 @@ from app.schemas.client import (
     ClientUpdate,
 )
 from app.services.clients import (
+    ClientAlreadyActiveError,
     ClientNotFoundError,
     InvalidClientDataError,
     archive_client,
     create_client,
     get_client,
     list_clients,
+    restore_client,
     update_client,
 )
 
@@ -55,6 +57,7 @@ def list_clients_endpoint(
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=100),
     search: str | None = Query(default=None, max_length=200),
+    status: str = Query(default="active", pattern="^(active|inactive|all)$"),
     db: TenantSession = Depends(get_current_tenant_db),
 ) -> ClientListResponse:
     clients, total = list_clients(
@@ -62,6 +65,7 @@ def list_clients_endpoint(
         offset=offset,
         limit=limit,
         search=search,
+        status=status,
     )
 
     return ClientListResponse(
@@ -142,3 +146,29 @@ def archive_client_endpoint(
         ) from None
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/{client_id}/restore",
+    response_model=ClientResponse,
+    dependencies=[Depends(require_permission(PermissionCode.CLIENTS_RESTORE))],
+)
+def restore_client_endpoint(
+    client_id: UUID,
+    db: TenantSession = Depends(get_current_tenant_db),
+) -> ClientResponse:
+    try:
+        return restore_client(
+            db,
+            client_id=client_id,
+        )
+    except ClientNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Client not found.",
+        ) from None
+    except ClientAlreadyActiveError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Client is already active.",
+        ) from None

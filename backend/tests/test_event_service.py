@@ -337,7 +337,6 @@ def test_update_event_rejects_client_from_another_tenant(db_session):
     [
         ("draft", "confirmed"),
         ("confirmed", "in_progress"),
-        ("in_progress", "completed"),
     ],
 )
 def test_update_event_allows_valid_status_transitions(
@@ -459,6 +458,31 @@ def test_list_events_rejects_invalid_date_filters(db_session):
                 tenant_db,
                 starts_at_from=datetime(2026, 12, 20, tzinfo=UTC),
                 starts_at_to=datetime(2026, 12, 10, tzinfo=UTC),
+            )
+    finally:
+        tenant_db.close()
+
+
+def test_update_event_rejects_direct_completion(
+    db_session,
+):
+    tenant, client = create_tenant_and_client(db_session)
+    tenant_db = create_tenant_session(db_session, tenant.id)
+
+    try:
+        event = create_event(
+            tenant_db,
+            data=event_data(client.id, status="in_progress"),
+        )
+
+        with pytest.raises(
+            InvalidEventDataError,
+            match="completed through the closeout endpoint",
+        ):
+            update_event(
+                tenant_db,
+                event_id=event.id,
+                data={"status": "completed"},
             )
     finally:
         tenant_db.close()

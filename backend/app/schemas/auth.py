@@ -6,7 +6,6 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1)
-    tenant_id: UUID
 
     @field_validator("email", mode="before")
     @classmethod
@@ -47,6 +46,19 @@ class UserSessionResponse(BaseModel):
 class TenantSessionInfo(BaseModel):
     id: UUID
     name: str
+
+
+class TenantLoginResponse(BaseModel):
+    requires_tenant_selection: bool
+    access_token: str | None = None
+    refresh_token: str | None = None
+    selection_token: str | None = None
+    tenants: list[TenantSessionInfo] = Field(default_factory=list)
+
+
+class TenantSelectionRequest(BaseModel):
+    selection_token: str = Field(min_length=1)
+    tenant_id: UUID
 
 
 class TenantSessionResponse(BaseModel):

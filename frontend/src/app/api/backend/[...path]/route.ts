@@ -110,8 +110,11 @@ async function proxyRequest(
 
   const targetPath = path.map(encodeURIComponent).join("/");
 
-  const needsTrailingSlash =
-    path.length === 1 && PLATFORM_PATHS.has(path[0]);
+  // const needsTrailingSlash =
+  //   requestUrl.pathname.endsWith("/") ||
+  //   (path.length === 1 && PLATFORM_PATHS.has(path[0]));
+
+  const needsTrailingSlash = path.length === 1;
   
   const target = new URL(
     `${getApiBaseUrl()}/api/v1/${targetPath}${needsTrailingSlash ? "/" : ""}`,

@@ -1,10 +1,19 @@
-from uuid import UUID
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.core.security import create_access_token, verify_password
+import jwt
+
+from app.core.security import (
+    create_access_token,
+    create_tenant_selection_token,
+    decode_tenant_selection_token,
+    verify_password,
+)
 from app.models.tenant import Tenant
+from app.models.tenant_selection_token import TenantSelectionToken
 from app.models.user import User
 from app.repositories import auth as auth_repository
 
@@ -14,6 +23,10 @@ class InvalidCredentialsError(Exception):
 
 
 class TenantAccessDeniedError(Exception):
+    pass
+
+
+class InvalidTenantSelectionTokenError(Exception):
     pass
 
 
@@ -50,25 +63,10 @@ def login_tenant(
 ) -> str:
     user = authenticate_user(db, email, password)
 
-    membership = auth_repository.get_membership(
-        db,
-        user.id,
-        tenant_id,
-    )
-
-    tenant_is_active = db.scalar(
-        select(Tenant.is_active).where(Tenant.id == tenant_id)
-    )
-
-    if tenant_is_active is not True:
-        raise TenantAccessDeniedError
-
-    if membership is None:
-        raise TenantAccessDeniedError
-
-    return create_access_token(
-        subject=str(user.id),
-        tenant_id=str(tenant_id),
+    return issue_tenant_access_token(
+        db=db,
+        user_id=user.id,
+        tenant_id=tenant_id,
     )
 
 
@@ -88,3 +86,136 @@ def login_platform(
         raise PlatformAccessDeniedError
 
     return create_access_token(subject=str(user.id))
+
+
+def get_tenants_for_login(
+    db: Session,
+    email: str,
+    password: str,
+) -> tuple[User, list[Tenant]]:
+    user = authenticate_user(db, email, password)
+
+    tenants = auth_repository.get_active_tenants_for_user(
+        db,
+        user.id,
+    )
+
+    if not tenants:
+        raise TenantAccessDeniedError
+
+    return user, tenants
+
+
+
+def create_tenant_selection(
+    db: Session,
+    user_id: UUID,
+) -> str:
+    jti = str(uuid4())
+
+    token = create_tenant_selection_token(
+        subject=str(user_id),
+        jti=jti,
+    )
+
+    payload = decode_tenant_selection_token(token)
+
+    db.add(
+        TenantSelectionToken(
+            user_id=user_id,
+            jti=jti,
+            expires_at=datetime.fromtimestamp(
+                payload["exp"],
+                UTC,
+            ),
+        )
+    )
+    db.commit()
+
+    return token
+
+
+
+
+def select_tenant(
+    db: Session,
+    selection_token: str,
+    tenant_id: UUID,
+) -> tuple[str, UUID]:
+    try:
+        payload = decode_tenant_selection_token(selection_token)
+        user_id = UUID(payload["sub"])
+        jti = payload["jti"]
+
+        if not isinstance(jti, str):
+            raise ValueError("Invalid token identifier")
+
+    except (jwt.PyJWTError, KeyError, TypeError, ValueError):
+        raise InvalidTenantSelectionTokenError from None
+
+    user = auth_repository.get_active_user_by_id(
+        db,
+        user_id,
+    )
+
+    if user is None:
+        raise InvalidTenantSelectionTokenError
+
+    tenant = auth_repository.get_active_tenant_for_user(
+        db,
+        user_id,
+        tenant_id,
+    )
+
+    if tenant is None:
+        raise TenantAccessDeniedError
+
+    now = datetime.now(UTC)
+
+    consumed_token_id = db.scalar(
+        update(TenantSelectionToken)
+        .where(
+            TenantSelectionToken.jti == jti,
+            TenantSelectionToken.user_id == user_id,
+            TenantSelectionToken.expires_at > now,
+            TenantSelectionToken.consumed_at.is_(None),
+        )
+        .values(consumed_at=now)
+        .returning(TenantSelectionToken.id)
+    )
+
+    if consumed_token_id is None:
+        raise InvalidTenantSelectionTokenError
+
+    access_token = create_access_token(
+        subject=str(user.id),
+        tenant_id=str(tenant.id),
+    )
+
+    return access_token, user.id
+
+
+
+def issue_tenant_access_token(
+    db: Session,
+    user_id: UUID,
+    tenant_id: UUID,
+) -> str:
+    user = auth_repository.get_active_user_by_id(
+        db,
+        user_id,
+    )
+
+    tenant = auth_repository.get_active_tenant_for_user(
+        db,
+        user_id,
+        tenant_id,
+    )
+
+    if user is None or tenant is None:
+        raise TenantAccessDeniedError
+
+    return create_access_token(
+        subject=str(user.id),
+        tenant_id=str(tenant.id),
+    )

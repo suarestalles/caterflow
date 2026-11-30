@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.models.event import Event, EventStatus
 from app.repositories import clients as client_repository
 from app.repositories import events as event_repository
+from app.repositories import event_staff_assignments as assignment_repository
 
 
 class EventNotFoundError(Exception):
@@ -18,6 +19,9 @@ class EventClientNotFoundError(Exception):
 
 
 class InvalidEventDataError(Exception):
+    pass
+
+class EventHasOpenStaffAssignmentsError(Exception):
     pass
 
 
@@ -143,6 +147,10 @@ def update_event(
 
     if "status" in updated_data:
         new_status = _normalize_status(updated_data["status"])
+        if new_status == EventStatus.COMPLETED.value:
+            raise InvalidEventDataError(
+                "Events must be completed through the closeout endpoint."
+            )
         _validate_status_transition(
             current_status=event.status,
             new_status=new_status,
@@ -183,6 +191,40 @@ def cancel_event(
             db,
             event=event,
             data={"status": EventStatus.CANCELLED.value},
+        )
+        db.commit()
+        db.refresh(event)
+        return event
+    except Exception:
+        db.rollback()
+        raise
+
+def complete_event(
+    db: Session,
+    *,
+    event_id: UUID,
+) -> Event:
+    event = get_event(db, event_id=event_id)
+
+    if event.status != EventStatus.IN_PROGRESS.value:
+        raise InvalidEventDataError(
+            "Only in-progress events can be completed."
+        )
+
+    if assignment_repository.has_open_event_staff_assignments(
+        db,
+        event_id=event_id,
+    ):
+        raise EventHasOpenStaffAssignmentsError(
+            "All staff assignments must be completed or cancelled "
+            "before completing the event."
+        )
+
+    try:
+        event = event_repository.update_event(
+            db,
+            event=event,
+            data={"status": EventStatus.COMPLETED.value},
         )
         db.commit()
         db.refresh(event)

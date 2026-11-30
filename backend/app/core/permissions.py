@@ -37,6 +37,7 @@ class PermissionCode(StrEnum):
     CLIENTS_CREATE = "clients.create"
     CLIENTS_UPDATE = "clients.update"
     CLIENTS_ARCHIVE = "clients.archive"
+    CLIENTS_RESTORE = "clients.restore"
 
     # Menus
     MENUS_READ = "menus.read"
@@ -206,6 +207,11 @@ PERMISSION_CATALOG: tuple[PermissionDefinition, ...] = (
         PermissionCode.CLIENTS_ARCHIVE,
         "clients",
         "Archive clients.",
+    ),
+    PermissionDefinition(
+        PermissionCode.CLIENTS_RESTORE,
+        "clients",
+        "Restore archived clients.",
     ),
     # Menus
     PermissionDefinition(
@@ -393,6 +399,7 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, frozenset[PermissionCode]] = {
             PermissionCode.CLIENTS_CREATE,
             PermissionCode.CLIENTS_UPDATE,
             PermissionCode.CLIENTS_ARCHIVE,
+            PermissionCode.CLIENTS_RESTORE,
             PermissionCode.MENUS_READ,
             PermissionCode.MENUS_CREATE,
             PermissionCode.MENUS_UPDATE,

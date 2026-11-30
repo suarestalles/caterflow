@@ -17,10 +17,12 @@ from app.schemas.event import (
 from app.schemas.event_financial_summary import EventFinancialSummaryRead
 from app.services.events import (
     EventClientNotFoundError,
+    EventHasOpenStaffAssignmentsError,
     EventNotFoundError,
     InvalidEventDataError,
     cancel_event,
     create_event,
+    complete_event,
     get_event,
     list_events,
     update_event,
@@ -42,6 +44,11 @@ def _handle_event_error(error: Exception) -> None:
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(error),
         ) from error
+    if isinstance(error, EventHasOpenStaffAssignmentsError):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(error),
+        )
 
     if isinstance(error, InvalidEventDataError):
         raise HTTPException(
@@ -173,4 +180,27 @@ def cancel_event_endpoint(
     try:
         return cancel_event(db, event_id=event_id)
     except (EventNotFoundError, InvalidEventDataError) as error:
+        _handle_event_error(error)
+
+@router.post(
+    "/{event_id}/complete",
+    response_model=EventResponse,
+    dependencies=[
+        Depends(require_permission(PermissionCode.EVENTS_UPDATE))
+    ],
+)
+def complete_event_endpoint(
+    event_id: UUID,
+    db: Session = Depends(get_current_tenant_db),
+):
+    try:
+        return complete_event(
+            db,
+            event_id=event_id,
+        )
+    except (
+        EventNotFoundError,
+        InvalidEventDataError,
+        EventHasOpenStaffAssignmentsError,
+    ) as error:
         _handle_event_error(error)

@@ -112,11 +112,11 @@ def get_event_financial_summary(
         }:
             estimated_labor_cost += assignment.planned_compensation
 
-        operational_expenses = db.scalar(
-            select(func.coalesce(func.sum(Expense.amount), ZERO)).where(
-                Expense.event_id == event_id,
-            )
-        ) or ZERO
+    operational_expenses = db.scalar(
+        select(func.coalesce(func.sum(Expense.amount), ZERO)).where(
+            Expense.event_id == event_id,
+        )
+    ) or ZERO
 
     total_realized_cost = (
         realized_labor_cost + operational_expenses

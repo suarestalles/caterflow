@@ -18,6 +18,8 @@ from app.schemas.auth import (
     PlatformLoginRequest,
     PlatformSessionResponse,
     RefreshTokenRequest,
+    TenantLoginResponse,
+    TenantSelectionRequest,
     TenantSessionInfo,
     TenantSessionResponse,
     TokenResponse,
@@ -25,10 +27,14 @@ from app.schemas.auth import (
 )
 from app.services.auth import (
     InvalidCredentialsError,
+    InvalidTenantSelectionTokenError,
     PlatformAccessDeniedError,
     TenantAccessDeniedError,
+    create_tenant_selection,
+    get_tenants_for_login,
     login_platform,
     login_tenant,
+    select_tenant,
 )
 from app.services.refresh_tokens import (
     InvalidRefreshTokenError,
@@ -41,17 +47,16 @@ from app.services.refresh_tokens import (
 router = APIRouter(tags=["Authentication"])
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post("/login", response_model=TenantLoginResponse)
 def login(
     payload: LoginRequest,
     db: Session = Depends(get_db),
-) -> TokenResponse:
+) -> TenantLoginResponse:
     try:
-        access_token = login_tenant(
+        user, tenants = get_tenants_for_login(
             db=db,
             email=str(payload.email),
             password=payload.password,
-            tenant_id=payload.tenant_id,
         )
     except InvalidCredentialsError:
         raise HTTPException(
@@ -62,18 +67,39 @@ def login(
     except TenantAccessDeniedError:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="You do not have access to this tenant.",
+            detail="You do not have access to an active tenant.",
         ) from None
 
-    user_id = UUID(decode_access_token(access_token)["sub"])
+    if len(tenants) > 1:
+        return TenantLoginResponse(
+            requires_tenant_selection=True,
+            selection_token=create_tenant_selection(db, user.id),
+            tenants=[
+                TenantSessionInfo(
+                    id=tenant.id,
+                    name=tenant.name,
+                )
+                for tenant in tenants
+            ],
+        )
+
+    tenant = tenants[0]
+
+    access_token = login_tenant(
+        db=db,
+        email=str(payload.email),
+        password=payload.password,
+        tenant_id=tenant.id,
+    )
 
     refresh_token = create_refresh_token(
         db=db,
-        user_id=user_id,
-        tenant_id=payload.tenant_id,
+        user_id=user.id,
+        tenant_id=tenant.id,
     )
 
-    return TokenResponse(
+    return TenantLoginResponse(
+        requires_tenant_selection=False,
         access_token=access_token,
         refresh_token=refresh_token,
     )
@@ -108,6 +134,44 @@ def platform_login_endpoint(
         db=db,
         user_id=user_id,
         tenant_id=None,
+    )
+
+    return TokenResponse(
+        access_token=access_token,
+        refresh_token=refresh_token,
+    )
+
+
+@router.post(
+    "/select-tenant",
+    response_model=TokenResponse,
+)
+def select_tenant_endpoint(
+    payload: TenantSelectionRequest,
+    db: Session = Depends(get_db),
+) -> TokenResponse:
+    try:
+        access_token, user_id = select_tenant(
+            db=db,
+            selection_token=payload.selection_token,
+            tenant_id=payload.tenant_id,
+        )
+    except InvalidTenantSelectionTokenError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired tenant selection token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from None
+    except TenantAccessDeniedError:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have access to this tenant.",
+        ) from None
+
+    refresh_token = create_refresh_token(
+        db=db,
+        user_id=user_id,
+        tenant_id=payload.tenant_id,
     )
 
     return TokenResponse(

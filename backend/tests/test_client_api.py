@@ -1,4 +1,5 @@
 from collections.abc import Generator
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -585,3 +586,157 @@ def test_archived_client_is_not_available_through_api(
 
     assert archive_response.status_code == 204
     assert get_response.status_code == 404
+
+@pytest.mark.parametrize(
+    ("status", "expected_names"),
+    [
+        ("active", ["Cliente Ativo"]),
+        ("inactive", ["Cliente Inativo"]),
+        ("all", ["Cliente Ativo", "Cliente Inativo"]),
+    ],
+)
+def test_list_clients_filters_by_status(
+    api_client_factory,
+    db_session,
+    status,
+    expected_names,
+):
+    client, tenant, _ = api_client_factory(
+        [PermissionCode.CLIENTS_READ]
+    )
+
+    create_persisted_client(
+        db_session,
+        tenant.id,
+        name="Cliente Ativo",
+    )
+    create_persisted_client(
+        db_session,
+        tenant.id,
+        name="Cliente Inativo",
+        archived_at=datetime.now(UTC),
+    )
+
+    with client:
+        response = client.get(
+            "/api/v1/clients/",
+            params={"status": status},
+        )
+
+    assert response.status_code == 200
+    assert [item["name"] for item in response.json()["items"]] == expected_names
+
+
+# ============================================================
+# RESTORE CLIENT
+# ============================================================
+
+
+def test_restore_client_api(api_client_factory, db_session):
+    client, tenant, _ = api_client_factory(
+        [PermissionCode.CLIENTS_RESTORE]
+    )
+
+    persisted_client = create_persisted_client(
+        db_session,
+        tenant.id,
+        archived_at=datetime.now(UTC),
+    )
+
+    with client:
+        response = client.post(
+            f"/api/v1/clients/{persisted_client.id}/restore"
+        )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["id"] == str(persisted_client.id)
+    assert data["archived_at"] is None
+
+
+def test_restore_already_active_client_api_returns_409(
+    api_client_factory,
+    db_session,
+):
+    client, tenant, _ = api_client_factory(
+        [PermissionCode.CLIENTS_RESTORE]
+    )
+
+    persisted_client = create_persisted_client(
+        db_session,
+        tenant.id,
+    )
+
+    with client:
+        response = client.post(
+            f"/api/v1/clients/{persisted_client.id}/restore"
+        )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Client is already active."
+
+
+def test_restore_nonexistent_client_api_returns_404(
+    api_client_factory,
+):
+    client, _, _ = api_client_factory(
+        [PermissionCode.CLIENTS_RESTORE]
+    )
+
+    with client:
+        response = client.post(
+            "/api/v1/clients/00000000-0000-0000-0000-000000000001/restore"
+        )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Client not found."
+
+
+def test_restore_client_from_another_tenant_api_returns_404(
+    api_client_factory,
+    db_session,
+):
+    client, _, _ = api_client_factory(
+        [PermissionCode.CLIENTS_RESTORE]
+    )
+
+    other_tenant = create_tenant(
+        db_session,
+        "Another Restore API Tenant",
+    )
+
+    other_client = create_persisted_client(
+        db_session,
+        other_tenant.id,
+        archived_at=datetime.now(UTC),
+    )
+
+    with client:
+        response = client.post(
+            f"/api/v1/clients/{other_client.id}/restore"
+        )
+
+    assert response.status_code == 404
+
+
+def test_restore_client_api_without_permission_returns_403(
+    api_client_factory,
+    db_session,
+):
+    client, tenant, _ = api_client_factory([])
+
+    persisted_client = create_persisted_client(
+        db_session,
+        tenant.id,
+        archived_at=datetime.now(UTC),
+    )
+
+    with client:
+        response = client.post(
+            f"/api/v1/clients/{persisted_client.id}/restore"
+        )
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Insufficient permissions."

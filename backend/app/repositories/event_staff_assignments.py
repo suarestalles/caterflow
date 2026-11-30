@@ -103,3 +103,20 @@ def update_event_staff_assignment(
     db.refresh(assignment)
 
     return assignment
+
+
+def has_open_event_staff_assignments(
+    db: Session,
+    *,
+    event_id: UUID,
+) -> bool:
+    statement = select(
+        EventStaffAssignment.id
+    ).where(
+        EventStaffAssignment.event_id == event_id,
+        EventStaffAssignment.status.in_(
+            ["assigned", "confirmed"]
+        ),
+    ).limit(1)
+
+    return db.scalar(statement) is not None

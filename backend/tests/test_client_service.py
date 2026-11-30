@@ -9,6 +9,7 @@ from app.models.client import Client
 from app.models.tenant import Tenant
 from app.services import clients as client_service
 from app.services.clients import (
+    ClientAlreadyActiveError,
     ClientNotFoundError,
     InvalidClientDataError,
 )
@@ -424,4 +425,70 @@ def test_archive_already_archived_client_fails(db_session):
             client_service.archive_client(
                 tenant_db,
                 client_id=client.id,
+            )
+
+# ============================================================
+# RESTORE CLIENT
+# ============================================================
+
+
+def test_restore_client_service(db_session):
+    tenant = create_tenant(db_session)
+
+    client = create_client(
+        db_session,
+        tenant.id,
+        archived_at=datetime.now(UTC),
+    )
+
+    with create_tenant_session(db_session, tenant.id) as tenant_db:
+        restored_client = client_service.restore_client(
+            tenant_db,
+            client_id=client.id,
+        )
+
+        assert restored_client.id == client.id
+        assert restored_client.archived_at is None
+
+
+def test_restore_already_active_client_fails(db_session):
+    tenant = create_tenant(db_session)
+    client = create_client(db_session, tenant.id)
+
+    with create_tenant_session(db_session, tenant.id) as tenant_db:
+        with pytest.raises(ClientAlreadyActiveError):
+            client_service.restore_client(
+                tenant_db,
+                client_id=client.id,
+            )
+
+
+def test_restore_nonexistent_client_fails(db_session):
+    tenant = create_tenant(db_session)
+
+    with create_tenant_session(db_session, tenant.id) as tenant_db:
+        with pytest.raises(ClientNotFoundError):
+            client_service.restore_client(
+                tenant_db,
+                client_id=uuid4(),
+            )
+
+
+def test_restore_client_from_another_tenant_fails(db_session):
+    tenant_a = create_tenant(db_session)
+    tenant_b = Tenant(name="Another Restore Tenant")
+    db_session.add(tenant_b)
+    db_session.flush()
+
+    client_b = create_client(
+        db_session,
+        tenant_b.id,
+        archived_at=datetime.now(UTC),
+    )
+
+    with create_tenant_session(db_session, tenant_a.id) as tenant_db:
+        with pytest.raises(ClientNotFoundError):
+            client_service.restore_client(
+                tenant_db,
+                client_id=client_b.id,
             )

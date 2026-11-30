@@ -20,8 +20,14 @@ def list_clients(
     offset: int = 0,
     limit: int = 20,
     search: str | None = None,
+    status: str = "active",
 ) -> tuple[list[Client], int]:
-    statement = select(Client).where(Client.archived_at.is_(None))
+    statement = select(Client)
+
+    if status == "active":
+        statement = statement.where(Client.archived_at.is_(None))
+    elif status == "inactive":
+        statement = statement.where(Client.archived_at.is_not(None))
 
     if search:
         search_term = f"%{search.strip()}%"
@@ -34,11 +40,18 @@ def list_clients(
             )
         )
 
-    count_statement = select(func.count()).select_from(statement.order_by(None).subquery())
+    count_statement = select(func.count()).select_from(
+        statement.order_by(None).subquery()
+    )
 
     total = db.scalar(count_statement) or 0
 
-    statement = statement.order_by(Client.name.asc(), Client.id.asc()).offset(offset).limit(limit)
+    statement = (
+        statement
+        .order_by(Client.name.asc(), Client.id.asc())
+        .offset(offset)
+        .limit(limit)
+    )
 
     clients = list(db.scalars(statement).all())
 
@@ -81,6 +94,19 @@ def archive_client(
     archived_at,
 ) -> Client:
     client.archived_at = archived_at
+
+    db.flush()
+    db.refresh(client)
+
+    return client
+
+
+def restore_client(
+    db: Session,
+    *,
+    client: Client,
+) -> Client:
+    client.archived_at = None
 
     db.flush()
     db.refresh(client)

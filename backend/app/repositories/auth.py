@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.models.membership import Membership
 from app.models.platform_admin import PlatformAdmin
 from app.models.user import User
+from app.models.tenant import Tenant
 
 
 def get_active_user_by_id(
@@ -53,5 +54,38 @@ def get_active_platform_admin(
         select(PlatformAdmin).where(
             PlatformAdmin.user_id == user_id,
             PlatformAdmin.revoked_at.is_(None),
+        )
+    )
+
+
+def get_active_tenants_for_user(
+    db: Session,
+    user_id: UUID,
+) -> list[Tenant]:
+    return list(
+        db.scalars(
+            select(Tenant)
+            .join(Membership, Membership.tenant_id == Tenant.id)
+            .where(
+                Membership.user_id == user_id,
+                Tenant.is_active.is_(True),
+            )
+            .order_by(Tenant.name)
+        ).all()
+    )
+
+
+def get_active_tenant_for_user(
+    db: Session,
+    user_id: UUID,
+    tenant_id: UUID,
+) -> Tenant | None:
+    return db.scalar(
+        select(Tenant)
+        .join(Membership, Membership.tenant_id == Tenant.id)
+        .where(
+            Membership.user_id == user_id,
+            Membership.tenant_id == tenant_id,
+            Tenant.is_active.is_(True),
         )
     )

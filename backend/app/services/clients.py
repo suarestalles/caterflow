@@ -15,18 +15,24 @@ class InvalidClientDataError(Exception):
     pass
 
 
+class ClientAlreadyActiveError(Exception):
+    pass
+
+
 def list_clients(
     db: Session,
     *,
     offset: int = 0,
     limit: int = 20,
     search: str | None = None,
+    status: str = "active",
 ) -> tuple[list[Client], int]:
     return client_repository.list_clients(
         db,
         offset=offset,
         limit=limit,
         search=search,
+        status=status,
     )
 
 
@@ -145,3 +151,34 @@ def _validate_contact(
 ) -> None:
     if not email and not phone:
         raise InvalidClientDataError("At least one contact method (email or phone) is required.")
+
+
+def restore_client(
+    db: Session,
+    *,
+    client_id: UUID,
+) -> Client:
+    client = client_repository.get_client_by_id(
+        db,
+        client_id,
+    )
+
+    if client is None:
+        raise ClientNotFoundError
+
+    if client.archived_at is None:
+        raise ClientAlreadyActiveError
+
+    try:
+        client = client_repository.restore_client(
+            db,
+            client=client,
+        )
+
+        db.commit()
+        db.refresh(client)
+
+        return client
+    except Exception:
+        db.rollback()
+        raise

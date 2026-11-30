@@ -32,6 +32,7 @@ from app.models.refresh_token import RefreshToken
 from app.models.role import Role
 from app.models.role_permission import RolePermission
 from app.models.tenant import Tenant
+from app.models.tenant_selection_token import TenantSelectionToken
 from app.models.tenant_scoped import TenantScoped
 from app.models.user import User
 from app.models.user_action_token import UserActionToken
@@ -71,6 +72,7 @@ __all__ = [
     "Role",
     "RolePermission",
     "Tenant",
+    "TenantSelectionToken",
     "TenantScoped",
     "User",
     "UserActionToken",
