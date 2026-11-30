@@ -27,6 +27,10 @@ class ProductArchivedError(InvalidProductDataError):
     pass
 
 
+class ProductAlreadyActiveError(Exception):
+    pass
+
+
 def _validate_category(db: Session, *, category_id: UUID | None) -> None:
     if category_id is None:
         return
@@ -185,6 +189,38 @@ def archive_product(
         db.commit()
         db.refresh(product)
         return product
+    except Exception:
+        db.rollback()
+        raise
+
+
+def restore_product(
+    db: Session,
+    *,
+    product_id: UUID,
+) -> Product:
+    try:
+        product = product_repository.get_product_by_id(
+            db,
+            product_id=product_id,
+        )
+
+        if product is None:
+            raise ProductNotFoundError("Product not found.")
+
+        if product.is_active:
+            raise ProductAlreadyActiveError(
+                "Product is already active."
+            )
+
+        product.is_active = True
+
+        db.flush()
+        db.commit()
+        db.refresh(product)
+
+        return product
+
     except Exception:
         db.rollback()
         raise

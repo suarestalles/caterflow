@@ -31,6 +31,7 @@ class PermissionCode(StrEnum):
     PRODUCT_CATEGORIES_CREATE = "product_categories.create"
     PRODUCT_CATEGORIES_UPDATE = "product_categories.update"
     PRODUCT_CATEGORIES_DELETE = "product_categories.delete"
+    PRODUCTS_RESTORE = "products.restore"
 
     # Clients
     CLIENTS_READ = "clients.read"
@@ -186,6 +187,11 @@ PERMISSION_CATALOG: tuple[PermissionDefinition, ...] = (
         PermissionCode.PRODUCT_CATEGORIES_DELETE,
         "product_categories",
         "Archive product categories.",
+    ),
+    PermissionDefinition(
+        PermissionCode.PRODUCTS_RESTORE,
+        "products",
+        "Restore archived products and services.",
     ),
     # Clients
     PermissionDefinition(

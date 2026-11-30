@@ -640,3 +640,107 @@ def test_products_without_authentication_return_401(db_session):
         assert response.status_code == 401
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize(
+    ("status_filter", "expected_names"),
+    [
+        ("active", ["Active product"]),
+        ("inactive", ["Archived product"]),
+        ("all", ["Active product", "Archived product"]),
+    ],
+)
+def test_list_products_filters_by_status(
+    db_session,
+    api_client,
+    status_filter,
+    expected_names,
+):
+    client, tenant, _ = api_client
+
+    create_persisted_product(
+        db_session,
+        tenant,
+        name="Active product",
+        is_active=True,
+    )
+    create_persisted_product(
+        db_session,
+        tenant,
+        name="Archived product",
+        is_active=False,
+    )
+
+    with client:
+        response = client.get(
+            "/api/v1/products/",
+            params={"status": status_filter},
+        )
+
+    assert response.status_code == 200
+    assert sorted(
+        item["name"] for item in response.json()["items"]
+    ) == sorted(expected_names)
+
+
+def test_restore_product_returns_200(
+    db_session,
+    api_client,
+):
+    client, tenant, _ = api_client
+    product = create_persisted_product(
+        db_session,
+        tenant,
+        is_active=False,
+    )
+
+    with client:
+        response = client.post(
+            f"/api/v1/products/{product.id}/restore"
+        )
+
+    assert response.status_code == 200
+    assert response.json()["is_active"] is True
+
+
+def test_restore_already_active_product_returns_409(
+    db_session,
+    api_client,
+):
+    client, tenant, _ = api_client
+    product = create_persisted_product(
+        db_session,
+        tenant,
+        is_active=True,
+    )
+
+    with client:
+        response = client.post(
+            f"/api/v1/products/{product.id}/restore"
+        )
+
+    assert response.status_code == 409
+
+
+def test_restore_product_without_permission_returns_403(
+    db_session,
+):
+    client, tenant, _ = api_client_factory(
+        db_session,
+        permissions=[PermissionCode.PRODUCTS_READ],
+    )
+    product = create_persisted_product(
+        db_session,
+        tenant,
+        is_active=False,
+    )
+
+    try:
+        with client:
+            response = client.post(
+                f"/api/v1/products/{product.id}/restore"
+            )
+
+        assert response.status_code == 403
+    finally:
+        app.dependency_overrides.clear()

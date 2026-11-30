@@ -15,6 +15,7 @@ from app.schemas.product import (
 )
 from app.services.products import (
     InvalidProductDataError,
+    ProductAlreadyActiveError,
     ProductArchivedError,
     ProductNotFoundError,
     ProductSKUAlreadyExistsError,
@@ -22,6 +23,7 @@ from app.services.products import (
     create_product,
     get_product,
     list_products,
+    restore_product,
     update_product,
 )
 
@@ -66,8 +68,19 @@ def get_products(
     search: str | None = Query(default=None, min_length=1, max_length=200),
     category_id: UUID | None = Query(default=None),
     product_type: ProductType | None = Query(default=None, alias="type"),
+    status_filter: str = Query(
+        default="active",
+        alias="status",
+        pattern="^(active|inactive|all)$",
+    ),
     db: TenantSession = Depends(get_current_tenant_db),
 ):
+    is_active = {
+        "active": True,
+        "inactive": False,
+        "all": None,
+    }[status_filter]
+
     items, total = list_products(
         db,
         offset=offset,
@@ -75,6 +88,7 @@ def get_products(
         search=search,
         category_id=category_id,
         product_type=product_type,
+        is_active=is_active,
     )
 
     return {
@@ -155,5 +169,28 @@ def archive_existing_product(
     except ProductNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+
+
+@router.post(
+    "/{product_id}/restore",
+    response_model=ProductResponse,
+    dependencies=[Depends(require_permission(PermissionCode.PRODUCTS_RESTORE))],
+)
+def restore_existing_product(
+    product_id: UUID,
+    db: TenantSession = Depends(get_current_tenant_db),
+):
+    try:
+        return restore_product(db, product_id=product_id)
+    except ProductNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    except ProductAlreadyActiveError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
             detail=str(exc),
         ) from exc
