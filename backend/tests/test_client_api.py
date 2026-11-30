@@ -1,5 +1,6 @@
 from collections.abc import Generator
 from datetime import UTC, datetime
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -136,6 +137,7 @@ def api_client_factory(
             return AuthContext(
                 user=user,
                 tenant_id=tenant.id,
+                session_id=uuid4()
             )
 
         def override_tenant_db() -> Generator:

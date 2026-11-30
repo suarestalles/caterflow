@@ -7,6 +7,7 @@ from app.core.security import create_access_token
 from app.models.membership import Membership
 from app.models.tenant import Tenant
 from app.models.user import User
+from app.services.refresh_tokens import create_session_tokens
 
 
 def create_user(db_session, email, is_active=True):
@@ -47,7 +48,16 @@ def test_auth_context_accepts_valid_tenant_membership(db_session):
     db_session.add(membership)
     db_session.flush()
 
-    credentials = create_credentials(user.id, tenant.id)
+    token, _ = create_session_tokens(
+        db=db_session,
+        user_id=user.id,
+        tenant_id=tenant.id,
+    )
+
+    credentials = HTTPAuthorizationCredentials(
+        scheme="Bearer",
+        credentials=token,
+    )
 
     auth = get_auth_context(
         credentials=credentials,
@@ -77,7 +87,16 @@ def test_auth_context_rejects_unassociated_tenant(db_session):
     db_session.flush()
 
     user = create_user(db_session, "auth-unauthorized@example.com")
-    credentials = create_credentials(user.id, tenant.id)
+    token, _ = create_session_tokens(
+        db=db_session,
+        user_id=user.id,
+        tenant_id=tenant.id,
+    )
+
+    credentials = HTTPAuthorizationCredentials(
+        scheme="Bearer",
+        credentials=token,
+    )
 
     with pytest.raises(HTTPException) as exc:
         get_auth_context(

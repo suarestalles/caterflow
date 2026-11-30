@@ -56,14 +56,25 @@
     "emailPlaceholder": "tu@correo.com",
     "password": "Contraseña",
     "passwordPlaceholder": "Introduce tu contraseña",
-    "tenantId": "ID de la empresa",
-    "tenantIdPlaceholder": "UUID de tu empresa",
-    "tenantIdHint": "Introduce el identificador de la empresa a la que pertenece tu cuenta.",
     "submit": "Iniciar sesión",
     "submitting": "Iniciando sesión...",
-    "invalidCredentials": "No se pudo iniciar sesión. Comprueba tus credenciales y el ID de la empresa.",
+    "invalidCredentials": "No se pudo iniciar sesión. Comprueba tus credenciales.",
     "unexpectedError": "Se ha producido un error inesperado. Inténtalo de nuevo.",
-    "requiredFields": "Completa todos los campos."
+    "requiredFields": "Completa todos los campos.",
+    "sessionError": "No se pudo validar tu sesión."
+  },
+  "TenantSelection": {
+    "title": "Selecciona tu empresa",
+    "description": "Tu cuenta tiene acceso a varias empresas. Elige dónde deseas trabajar.",
+    "company": "Empresa",
+    "submit": "Continuar",
+    "submitting": "Accediendo...",
+    "loading": "Cargando empresas...",
+    "required": "Selecciona una empresa.",
+    "selectionError": "No se pudo seleccionar la empresa.",
+    "sessionError": "No se pudo validar tu sesión.",
+    "unexpectedError": "Se ha producido un error inesperado.",
+    "backToLogin": "Volver al inicio de sesión"
   },
   "PlatformLogin": {
     "title": "Acceso administrativo",

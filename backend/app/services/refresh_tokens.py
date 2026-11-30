@@ -23,6 +23,10 @@ class RefreshTokenReuseError(Exception):
     pass
 
 
+class InactiveSessionError(Exception):
+    pass
+
+
 def _hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
@@ -68,6 +72,41 @@ def create_refresh_token(
     db.commit()
 
     return raw_token
+
+
+
+def create_session_tokens(
+    db: Session,
+    user_id: UUID,
+    tenant_id: UUID | None,
+) -> tuple[str, str]:
+    """Create an access and refresh token pair for a new session."""
+    now = datetime.now(UTC)
+    family_id = uuid4()
+    raw_token = _generate_token()
+
+    refresh_token = RefreshToken(
+        user_id=user_id,
+        tenant_id=tenant_id,
+        token_hash=_hash_token(raw_token),
+        family_id=family_id,
+        expires_at=now
+        + timedelta(days=settings.refresh_token_expire_days),
+    )
+
+    db.add(refresh_token)
+    db.flush()
+
+    access_token = create_access_token(
+        subject=str(user_id),
+        tenant_id=str(tenant_id) if tenant_id is not None else None,
+        session_id=str(family_id),
+    )
+
+    db.commit()
+
+    return access_token, raw_token
+
 
 
 def rotate_refresh_token(
@@ -194,3 +233,59 @@ def revoke_refresh_token(
 
     _revoke_family(db, stored_token.family_id, now)
     db.commit()
+
+
+def switch_session_tokens(
+    db: Session,
+    user_id: UUID,
+    current_tenant_id: UUID,
+    current_family_id: UUID,
+    new_tenant_id: UUID,
+) -> tuple[str, str]:
+    """Revoke the current session family and create a new tenant session."""
+    now = datetime.now(UTC)
+
+    try:
+        result = db.execute(
+            update(RefreshToken)
+            .where(
+                RefreshToken.family_id == current_family_id,
+                RefreshToken.user_id == user_id,
+                RefreshToken.tenant_id == current_tenant_id,
+                RefreshToken.revoked_at.is_(None),
+                RefreshToken.expires_at > now,
+            )
+            .values(revoked_at=now)
+        )
+
+        if result.rowcount == 0:
+            raise InactiveSessionError
+
+        new_family_id = uuid4()
+        raw_token = _generate_token()
+
+        refresh_token = RefreshToken(
+            user_id=user_id,
+            tenant_id=new_tenant_id,
+            token_hash=_hash_token(raw_token),
+            family_id=new_family_id,
+            expires_at=now
+            + timedelta(days=settings.refresh_token_expire_days),
+        )
+
+        db.add(refresh_token)
+        db.flush()
+
+        access_token = create_access_token(
+            subject=str(user_id),
+            tenant_id=str(new_tenant_id),
+            session_id=str(new_family_id),
+        )
+
+        db.commit()
+
+        return access_token, raw_token
+
+    except Exception:
+        db.rollback()
+        raise

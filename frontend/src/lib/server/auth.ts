@@ -12,6 +12,7 @@ export const AUTH_COOKIES = {
   access: "caterflow_access",
   refresh: "caterflow_refresh",
   type: "caterflow_session_type",
+  selection: "caterflow_tenant_selection",
 } as const;
 
 export type SessionType = "tenant" | "platform";
@@ -20,6 +21,19 @@ type TokenResponse = {
   access_token: string;
   refresh_token: string;
   token_type: string;
+};
+
+type TenantInfo = {
+  id: string;
+  name: string;
+};
+
+type TenantLoginResponse = {
+  requires_tenant_selection: boolean;
+  access_token?: string | null;
+  refresh_token?: string | null;
+  selection_token?: string | null;
+  tenants: TenantInfo[];
 };
 
 const cookieSecurity = {
@@ -88,6 +102,12 @@ export function clearAuthCookies(response: NextResponse) {
     path: "/",
     maxAge: 0,
   });
+
+  response.cookies.set(AUTH_COOKIES.selection, "", {
+  ...cookieSecurity,
+  path: "/",
+  maxAge: 0,
+});
 }
 
 async function backendError(response: Response) {
@@ -132,23 +152,16 @@ export async function handleLogin(
     );
   }
 
-  if (
-    sessionType === "tenant" &&
-    (typeof payload.tenant_id !== "string" || !payload.tenant_id)
-  ) {
-    return NextResponse.json(
-      { message: "Informe o identificador da empresa." },
-      { status: 400 },
-    );
-  }
-
   const endpoint =
     sessionType === "tenant" ? "/auth/login" : "/auth/platform/login";
 
   const backendResponse = await backendFetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({
+      email: payload.email.trim(),
+      password: payload.password,
+    }),
   });
 
   if (!backendResponse) {
@@ -166,11 +179,66 @@ export async function handleLogin(
     });
   }
 
+  if (sessionType === "tenant") {
+    const result =
+      (await backendResponse.json()) as TenantLoginResponse;
+
+    if (result.requires_tenant_selection) {
+      if (!result.selection_token || !result.tenants.length) {
+        return NextResponse.json(
+          { message: "Resposta de seleção de empresa inválida." },
+          { status: 502 },
+        );
+      }
+
+      const response = NextResponse.json({
+        requires_tenant_selection: true,
+        tenants: result.tenants,
+      });
+
+      response.cookies.set(
+        AUTH_COOKIES.selection,
+        result.selection_token,
+        {
+          ...cookieSecurity,
+          path: "/",
+          maxAge: 5 * 60,
+        },
+      );
+
+      return response;
+    }
+
+    if (!result.access_token || !result.refresh_token) {
+      return NextResponse.json(
+        { message: "Resposta de autenticação inválida." },
+        { status: 502 },
+      );
+    }
+
+    const response = NextResponse.json({
+      authenticated: true,
+      requires_tenant_selection: false,
+    });
+
+    setAuthCookies(
+      response,
+      {
+        access_token: result.access_token,
+        refresh_token: result.refresh_token,
+        token_type: "bearer",
+      },
+      "tenant",
+    );
+
+    return response;
+  }
+
   const tokens = (await backendResponse.json()) as TokenResponse;
 
   const response = NextResponse.json({ authenticated: true });
 
-  setAuthCookies(response, tokens, sessionType);
+  setAuthCookies(response, tokens, "platform");
 
   return response;
 }
@@ -338,6 +406,88 @@ export async function handleSession() {
   if (rotatedTokens) {
     setAuthCookies(response, rotatedTokens, sessionType);
   }
+
+  return response;
+}
+
+export async function handleSelectTenant(request: Request) {
+  let payload: { tenant_id?: unknown };
+
+  try {
+    payload = await request.json();
+  } catch {
+    return NextResponse.json(
+      { message: "Corpo da requisição inválido." },
+      { status: 400 },
+    );
+  }
+
+  if (
+    typeof payload.tenant_id !== "string" ||
+    !payload.tenant_id.trim()
+  ) {
+    return NextResponse.json(
+      { message: "Selecione uma empresa." },
+      { status: 400 },
+    );
+  }
+
+  const cookieStore = await cookies();
+  const selectionToken = cookieStore.get(
+    AUTH_COOKIES.selection,
+  )?.value;
+
+  if (!selectionToken) {
+    return NextResponse.json(
+      { message: "Seleção expirada. Entre novamente." },
+      { status: 401 },
+    );
+  }
+
+  const backendResponse = await backendFetch("/auth/select-tenant", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      selection_token: selectionToken,
+      tenant_id: payload.tenant_id,
+    }),
+  });
+
+  if (!backendResponse) {
+    return NextResponse.json(
+      { message: "Não foi possível conectar ao servidor." },
+      { status: 503 },
+    );
+  }
+
+  if (!backendResponse.ok) {
+    const error = await backendError(backendResponse);
+    const response = NextResponse.json(error, {
+      status: backendResponse.status,
+    });
+
+    if (backendResponse.status === 401) {
+      response.cookies.set(AUTH_COOKIES.selection, "", {
+        ...cookieSecurity,
+        path: "/",
+        maxAge: 0,
+      });
+    }
+
+    return response;
+  }
+
+  const tokens = (await backendResponse.json()) as TokenResponse;
+
+  const response = NextResponse.json({ authenticated: true });
+
+  response.cookies.set(AUTH_COOKIES.selection, "", {
+    ...cookieSecurity,
+    path: "/",
+    maxAge: 0,
+  });
+
+  setAuthCookies(response, tokens, "tenant");
 
   return response;
 }

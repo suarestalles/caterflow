@@ -1,4 +1,5 @@
 from datetime import timedelta
+from uuid import UUID
 
 import pytest
 
@@ -10,6 +11,7 @@ from app.core.security import (
 )
 from app.models.membership import Membership
 from app.models.platform_admin import PlatformAdmin
+from app.models.refresh_token import RefreshToken
 from app.models.tenant import Tenant
 from app.models.user import User
 from app.services.auth import (
@@ -22,7 +24,9 @@ from app.services.auth import (
     login_platform,
     login_tenant,
     select_tenant,
+    switch_tenant,
 )
+from app.services.refresh_tokens import create_session_tokens
 
 
 def create_user(db_session, email="admin2@caterflow.com", active=True):
@@ -109,17 +113,13 @@ def test_login_platform_success(db_session):
     db_session.add(PlatformAdmin(user_id=user.id))
     db_session.flush()
 
-    token = login_platform(
+    authenticated_user_id = login_platform(
         db_session,
         "admin2@caterflow.com",
         "StrongPassword123!",
     )
 
-    payload = decode_access_token(token)
-
-    assert payload["sub"] == str(user.id)
-    assert payload["type"] == "access"
-    assert "tenant_id" not in payload
+    assert authenticated_user_id == user.id
 
 
 def test_login_platform_without_admin_access(db_session):
@@ -257,18 +257,13 @@ def test_select_tenant_success(db_session):
 
     selection_token = create_tenant_selection(db_session, user.id)
 
-    access_token, selected_user_id = select_tenant(
+    selected_user_id = select_tenant(
         db_session,
         selection_token,
         tenant.id,
     )
 
-    payload = decode_access_token(access_token)
-
     assert selected_user_id == user.id
-    assert payload["sub"] == str(user.id)
-    assert payload["tenant_id"] == str(tenant.id)
-    assert payload["type"] == "access"
 
 
 def test_select_tenant_without_membership(db_session):
@@ -411,13 +406,12 @@ def test_select_tenant_rejects_reused_selection_token(
         user.id,
     )
 
-    access_token, returned_user_id = select_tenant(
+    returned_user_id = select_tenant(
         db_session,
         selection_token,
         tenant.id,
     )
 
-    assert access_token
     assert returned_user_id == user.id
 
     with pytest.raises(InvalidTenantSelectionTokenError):
@@ -426,3 +420,79 @@ def test_select_tenant_rejects_reused_selection_token(
             selection_token,
             tenant.id,
         )
+
+def test_switch_tenant_success(
+    db_session,
+    user_factory,
+    tenant_factory,
+    membership_factory,
+):
+    user = user_factory()
+    current_tenant = tenant_factory()
+    new_tenant = tenant_factory()
+
+    membership_factory(user=user, tenant=current_tenant)
+    membership_factory(user=user, tenant=new_tenant)
+
+    old_access_token, _ = create_session_tokens(
+        db=db_session,
+        user_id=user.id,
+        tenant_id=current_tenant.id,
+    )
+
+    old_session_id = UUID(
+        decode_access_token(old_access_token)["sid"]
+    )
+
+    access_token, refresh_token = switch_tenant(
+        db=db_session,
+        user_id=user.id,
+        current_tenant_id=current_tenant.id,
+        current_session_id=old_session_id,
+        new_tenant_id=new_tenant.id,
+    )
+
+    payload = decode_access_token(access_token)
+
+    assert payload["sub"] == str(user.id)
+    assert payload["tenant_id"] == str(new_tenant.id)
+    assert payload["sid"] != str(old_session_id)
+    assert refresh_token
+
+
+def test_switch_tenant_rejects_unassociated_tenant(
+    db_session,
+    user_factory,
+    tenant_factory,
+    membership_factory,
+):
+    user = user_factory()
+    current_tenant = tenant_factory()
+    unauthorized_tenant = tenant_factory()
+
+    membership_factory(user=user, tenant=current_tenant)
+
+    old_access_token, _ = create_session_tokens(
+        db=db_session,
+        user_id=user.id,
+        tenant_id=current_tenant.id,
+    )
+
+    old_session_id = UUID(
+        decode_access_token(old_access_token)["sid"]
+    )
+
+    with pytest.raises(TenantAccessDeniedError):
+        switch_tenant(
+            db=db_session,
+            user_id=user.id,
+            current_tenant_id=current_tenant.id,
+            current_session_id=old_session_id,
+            new_tenant_id=unauthorized_tenant.id,
+        )
+
+    # A sessão original deve continuar ativa.
+    assert db_session.query(RefreshToken).filter(
+        RefreshToken.family_id == old_session_id,
+        RefreshToken.revoked_at.is_(None),
+    ).first() is not None

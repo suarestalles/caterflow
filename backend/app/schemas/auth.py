@@ -69,3 +69,7 @@ class TenantSessionResponse(BaseModel):
 class PlatformSessionResponse(BaseModel):
     user: UserSessionResponse
     is_platform_admin: bool = True
+
+
+class TenantSwitchRequest(BaseModel):
+    tenant_id: UUID

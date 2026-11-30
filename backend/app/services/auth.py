@@ -16,6 +16,7 @@ from app.models.tenant import Tenant
 from app.models.tenant_selection_token import TenantSelectionToken
 from app.models.user import User
 from app.repositories import auth as auth_repository
+from app.services.refresh_tokens import switch_session_tokens
 
 
 class InvalidCredentialsError(Exception):
@@ -74,7 +75,7 @@ def login_platform(
     db: Session,
     email: str,
     password: str,
-) -> str:
+) -> UUID:
     user = authenticate_user(db, email, password)
 
     platform_admin = auth_repository.get_active_platform_admin(
@@ -85,7 +86,8 @@ def login_platform(
     if platform_admin is None:
         raise PlatformAccessDeniedError
 
-    return create_access_token(subject=str(user.id))
+    return user.id
+
 
 
 def get_tenants_for_login(
@@ -135,13 +137,11 @@ def create_tenant_selection(
     return token
 
 
-
-
 def select_tenant(
     db: Session,
     selection_token: str,
     tenant_id: UUID,
-) -> tuple[str, UUID]:
+) -> UUID:
     try:
         payload = decode_tenant_selection_token(selection_token)
         user_id = UUID(payload["sub"])
@@ -187,12 +187,8 @@ def select_tenant(
     if consumed_token_id is None:
         raise InvalidTenantSelectionTokenError
 
-    access_token = create_access_token(
-        subject=str(user.id),
-        tenant_id=str(tenant.id),
-    )
+    return user.id
 
-    return access_token, user.id
 
 
 
@@ -218,4 +214,37 @@ def issue_tenant_access_token(
     return create_access_token(
         subject=str(user.id),
         tenant_id=str(tenant.id),
+    )
+
+
+def switch_tenant(
+    db: Session,
+    user_id: UUID,
+    current_tenant_id: UUID,
+    current_session_id: UUID,
+    new_tenant_id: UUID,
+) -> tuple[str, str]:
+    user = auth_repository.get_active_user_by_id(
+        db,
+        user_id,
+    )
+
+    if user is None:
+        raise InvalidTenantSelectionTokenError
+
+    tenant = auth_repository.get_active_tenant_for_user(
+        db,
+        user_id,
+        new_tenant_id,
+    )
+
+    if tenant is None:
+        raise TenantAccessDeniedError
+
+    return switch_session_tokens(
+        db=db,
+        user_id=user_id,
+        current_tenant_id=current_tenant_id,
+        current_family_id=current_session_id,
+        new_tenant_id=new_tenant_id,
     )

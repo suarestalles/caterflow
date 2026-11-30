@@ -1,5 +1,6 @@
 from collections.abc import Generator
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from uuid import UUID
 
 import jwt
@@ -14,6 +15,7 @@ from app.db.session import get_db
 from app.db.tenant_session import TenantSession, get_tenant_db
 from app.models.membership import Membership
 from app.models.platform_admin import PlatformAdmin
+from app.models.refresh_token import RefreshToken
 from app.models.tenant import Tenant
 from app.models.user import User
 from app.repositories import auth as auth_repository
@@ -26,12 +28,36 @@ bearer_scheme = HTTPBearer(auto_error=False)
 class AuthContext:
     user: User
     tenant_id: UUID
+    session_id: UUID
 
 
 @dataclass(frozen=True)
 class PlatformAdminContext:
     user: User
     platform_admin: PlatformAdmin
+
+
+
+def has_active_session(
+    db: Session,
+    session_id: UUID,
+    user_id: UUID,
+    tenant_id: UUID | None,
+) -> bool:
+    now = datetime.now(UTC)
+
+    active_session = db.scalar(
+        select(RefreshToken.id).where(
+            RefreshToken.family_id == session_id,
+            RefreshToken.user_id == user_id,
+            RefreshToken.tenant_id == tenant_id,
+            RefreshToken.revoked_at.is_(None),
+            RefreshToken.expires_at > now,
+        )
+    )
+
+    return active_session is not None
+
 
 
 def get_auth_context(
@@ -54,6 +80,7 @@ def get_auth_context(
 
         user_id = UUID(payload["sub"])
         tenant_id = UUID(payload["tenant_id"])
+        session_id = UUID(payload["sid"])
 
     except (jwt.PyJWTError, KeyError, TypeError, ValueError):
         raise unauthorized from None
@@ -66,6 +93,14 @@ def get_auth_context(
     )
 
     if user is None:
+        raise unauthorized
+
+    if not has_active_session(
+        db=db,
+        session_id=session_id,
+        user_id=user_id,
+        tenant_id=tenant_id,
+    ):
         raise unauthorized
 
     membership = db.scalar(
@@ -87,6 +122,7 @@ def get_auth_context(
     return AuthContext(
         user=user,
         tenant_id=tenant_id,
+        session_id=session_id
     )
 
 
@@ -127,6 +163,7 @@ def get_current_platform_admin(
             raise unauthorized
 
         user_id = UUID(payload["sub"])
+        session_id = UUID(payload["sid"])
 
     except (jwt.PyJWTError, KeyError, TypeError, ValueError):
         raise unauthorized from None
@@ -134,6 +171,14 @@ def get_current_platform_admin(
     user = auth_repository.get_active_user_by_id(db, user_id)
 
     if user is None:
+        raise unauthorized
+
+    if not has_active_session(
+        db=db,
+        session_id=session_id,
+        user_id=user_id,
+        tenant_id=None,
+    ):
         raise unauthorized
 
     platform_admin = auth_repository.get_active_platform_admin(

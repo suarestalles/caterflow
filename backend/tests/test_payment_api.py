@@ -1,7 +1,7 @@
 
 from datetime import UTC, datetime
 from decimal import Decimal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -131,7 +131,7 @@ def api_client_factory(
     )
 
     def override_auth_context():
-        return AuthContext(user=user, tenant_id=tenant.id)
+        return AuthContext(user=user, tenant_id=tenant.id, session_id=uuid4())
 
     def override_tenant_db():
         tenant_db = TenantSession(

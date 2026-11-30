@@ -56,14 +56,25 @@
     "emailPlaceholder": "you@email.com",
     "password": "Password",
     "passwordPlaceholder": "Enter your password",
-    "tenantId": "Company ID",
-    "tenantIdPlaceholder": "Your company UUID",
-    "tenantIdHint": "Enter the identifier of the company your account belongs to.",
     "submit": "Sign in",
     "submitting": "Signing in...",
-    "invalidCredentials": "Unable to sign in. Check your credentials and company ID.",
+    "invalidCredentials": "Unable to sign in. Check your credentials.",
     "unexpectedError": "An unexpected error occurred. Please try again.",
-    "requiredFields": "Please fill in all fields."
+    "requiredFields": "Please fill in all fields.",
+    "sessionError": "Could not validate your session."
+  },
+  "TenantSelection": {
+    "title": "Select your company",
+    "description": "Your account has access to multiple companies. Choose where you want to work.",
+    "company": "Company",
+    "submit": "Continue",
+    "submitting": "Signing in...",
+    "loading": "Loading companies...",
+    "required": "Select a company.",
+    "selectionError": "Could not select the company.",
+    "sessionError": "Could not validate your session.",
+    "unexpectedError": "An unexpected error occurred.",
+    "backToLogin": "Back to sign in"
   },
   "PlatformLogin": {
     "title": "Platform administration",

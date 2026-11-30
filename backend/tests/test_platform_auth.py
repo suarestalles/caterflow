@@ -12,6 +12,7 @@ from app.core.security import create_access_token, hash_password
 from app.models.platform_admin import PlatformAdmin
 from app.models.tenant import Tenant
 from app.models.user import User
+from app.services.refresh_tokens import create_session_tokens
 
 
 def create_user(db_session):
@@ -40,7 +41,11 @@ def test_platform_admin_token_is_accepted(db_session):
     db_session.add(platform_admin)
     db_session.flush()
 
-    token = create_access_token(subject=str(user.id))
+    token, _ = create_session_tokens(
+        db=db_session,
+        user_id=user.id,
+        tenant_id=None,
+    )
 
     context = get_current_platform_admin(
         credentials=create_credentials(token),
@@ -101,7 +106,11 @@ def test_revoked_platform_admin_is_rejected(db_session):
     db_session.add(platform_admin)
     db_session.flush()
 
-    token = create_access_token(subject=str(user.id))
+    token, _ = create_session_tokens(
+        db=db_session,
+        user_id=user.id,
+        tenant_id=None,
+    )
 
     with pytest.raises(HTTPException) as exc_info:
         get_current_platform_admin(

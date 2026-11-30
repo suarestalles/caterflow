@@ -1,5 +1,3 @@
-from uuid import UUID
-
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -10,7 +8,6 @@ from app.api.v1.deps import (
     get_auth_context,
     get_current_platform_admin,
 )
-from app.core.security import decode_access_token
 from app.db.session import get_db
 from app.models.tenant import Tenant
 from app.schemas.auth import (
@@ -22,6 +19,7 @@ from app.schemas.auth import (
     TenantSelectionRequest,
     TenantSessionInfo,
     TenantSessionResponse,
+    TenantSwitchRequest,
     TokenResponse,
     UserSessionResponse,
 )
@@ -33,13 +31,15 @@ from app.services.auth import (
     create_tenant_selection,
     get_tenants_for_login,
     login_platform,
-    login_tenant,
     select_tenant,
+    switch_tenant,
 )
 from app.services.refresh_tokens import (
+    InactiveSessionError,
     InvalidRefreshTokenError,
     RefreshTokenReuseError,
     create_refresh_token,
+    create_session_tokens,
     revoke_refresh_token,
     rotate_refresh_token,
 )
@@ -82,17 +82,10 @@ def login(
                 for tenant in tenants
             ],
         )
-
+    
     tenant = tenants[0]
 
-    access_token = login_tenant(
-        db=db,
-        email=str(payload.email),
-        password=payload.password,
-        tenant_id=tenant.id,
-    )
-
-    refresh_token = create_refresh_token(
+    access_token, refresh_token = create_session_tokens(
         db=db,
         user_id=user.id,
         tenant_id=tenant.id,
@@ -105,13 +98,15 @@ def login(
     )
 
 
+
+
 @router.post("/platform/login", response_model=TokenResponse)
 def platform_login_endpoint(
     payload: PlatformLoginRequest,
     db: Session = Depends(get_db),
 ) -> TokenResponse:
     try:
-        access_token = login_platform(
+        user_id = login_platform(
             db=db,
             email=str(payload.email),
             password=payload.password,
@@ -128,9 +123,7 @@ def platform_login_endpoint(
             detail="You do not have platform administrator access.",
         ) from None
 
-    user_id = UUID(decode_access_token(access_token)["sub"])
-
-    refresh_token = create_refresh_token(
+    access_token, refresh_token = create_session_tokens(
         db=db,
         user_id=user_id,
         tenant_id=None,
@@ -151,7 +144,7 @@ def select_tenant_endpoint(
     db: Session = Depends(get_db),
 ) -> TokenResponse:
     try:
-        access_token, user_id = select_tenant(
+        user_id = select_tenant(
             db=db,
             selection_token=payload.selection_token,
             tenant_id=payload.tenant_id,
@@ -168,11 +161,51 @@ def select_tenant_endpoint(
             detail="You do not have access to this tenant.",
         ) from None
 
-    refresh_token = create_refresh_token(
+    access_token, refresh_token = create_session_tokens(
         db=db,
         user_id=user_id,
         tenant_id=payload.tenant_id,
     )
+
+    return TokenResponse(
+        access_token=access_token,
+        refresh_token=refresh_token,
+    )
+
+@router.post(
+    "/switch-tenant",
+    response_model=TokenResponse,
+)
+def switch_tenant_endpoint(
+    payload: TenantSwitchRequest,
+    auth: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+) -> TokenResponse:
+    try:
+        access_token, refresh_token = switch_tenant(
+            db=db,
+            user_id=auth.user.id,
+            current_tenant_id=auth.tenant_id,
+            current_session_id=auth.session_id,
+            new_tenant_id=payload.tenant_id,
+        )
+    except InactiveSessionError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="The current session is no longer active.",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from None
+    except InvalidTenantSelectionTokenError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication credentials.",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from None
+    except TenantAccessDeniedError:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have access to this tenant.",
+        ) from None
 
     return TokenResponse(
         access_token=access_token,

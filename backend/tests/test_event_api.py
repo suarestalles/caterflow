@@ -131,6 +131,7 @@ def api_client_factory(
         return AuthContext(
             user=user,
             tenant_id=tenant.id,
+            session_id=uuid4()
         )
 
     def override_tenant_db():

@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 import pytest
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -137,6 +139,7 @@ def create_authorization_context(db_session, tenant, email):
     return AuthContext(
         user=user,
         tenant_id=tenant.id,
+        session_id=uuid4()
     ), membership
 
 

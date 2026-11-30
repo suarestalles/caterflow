@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/providers/auth-provider";
@@ -12,10 +12,8 @@ export default function LoginPage() {
   const router = useRouter();
   const { reloadSession } = useAuth();
 
-
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [tenantId, setTenantId] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -23,7 +21,7 @@ export default function LoginPage() {
     { code: "es", label: "Español" },
     { code: "pt", label: "Português" },
     { code: "en", label: "English" },
-    ] as const;
+  ] as const;
 
   function handleLocaleChange(newLocale: string) {
     router.replace(pathname, {
@@ -35,7 +33,7 @@ export default function LoginPage() {
     event.preventDefault();
     setError("");
 
-    if (!email.trim() || !password || !tenantId.trim()) {
+    if (!email.trim() || !password) {
       setError(t("requiredFields"));
       return;
     }
@@ -48,19 +46,36 @@ export default function LoginPage() {
         headers: {
           "Content-Type": "application/json",
         },
+        credentials: "same-origin",
         body: JSON.stringify({
           email: email.trim(),
           password,
-          tenant_id: tenantId.trim(),
         }),
       });
 
+      const result = await response.json();
+
       if (!response.ok) {
-        setError(t("invalidCredentials"));
+        setError(result.message ?? t("invalidCredentials"));
         return;
       }
 
-      await reloadSession();
+      if (result.requires_tenant_selection) {
+        sessionStorage.setItem(
+          "caterflow_tenant_options",
+          JSON.stringify(result.tenants),
+        );
+
+        router.replace("/select-tenant");
+        return;
+      }
+
+      const authenticated = await reloadSession();
+
+      if (!authenticated) {
+        setError(t("sessionError"));
+        return;
+      }
 
       router.replace("/");
       router.refresh();
@@ -90,7 +105,7 @@ export default function LoginPage() {
 
         <form
           onSubmit={handleSubmit}
-          className="flex flex-col align-items space-y-5 rounded-xl border bg-card p-6 shadow-sm"
+          className="flex flex-col space-y-5 rounded-xl border bg-card p-6 shadow-sm"
         >
           <div className="space-y-2">
             <label htmlFor="email" className="text-sm font-medium">
@@ -126,26 +141,6 @@ export default function LoginPage() {
             />
           </div>
 
-          <div className="space-y-2">
-            <label htmlFor="tenantId" className="text-sm font-medium">
-              {t("tenantId")}
-            </label>
-
-            <input
-              id="tenantId"
-              type="text"
-              required
-              value={tenantId}
-              onChange={(event) => setTenantId(event.target.value)}
-              placeholder={t("tenantIdPlaceholder")}
-              className="h-10 w-full rounded-md border bg-background px-3 text-sm outline-none transition focus:ring-2 focus:ring-primary"
-            />
-
-            <p className="text-xs text-muted-foreground">
-              {t("tenantIdHint")}
-            </p>
-          </div>
-
           {error && (
             <p
               role="alert"
@@ -167,14 +162,14 @@ export default function LoginPage() {
             aria-label="Idioma"
             value={locale}
             onChange={(event) => handleLocaleChange(event.target.value)}
-            className="h-9 rounded-lg border border-border bg-white px-2 text-sm font-medium text-foreground outline-none focus:ring-2 focus:ring-primary"
-            >
+            className="h-9 rounded-lg border border-border bg-background px-2 text-sm font-medium text-foreground outline-none focus:ring-2 focus:ring-primary"
+          >
             {languages.map((language) => (
-                <option key={language.code} value={language.code}>
+              <option key={language.code} value={language.code}>
                 {language.label}
-                </option>
+              </option>
             ))}
-        </select>
+          </select>
         </form>
       </div>
     </main>
