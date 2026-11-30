@@ -2,9 +2,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Loader2, Pencil } from "lucide-react";
+import { ArrowLeft, Loader2, Pencil, RefreshCw } from "lucide-react";
 import { useParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 import { AppShell } from "@/components/layout/app-shell";
 import { Link } from "@/i18n/navigation";
@@ -16,6 +16,7 @@ import { apiRequest, ApiError } from "@/lib/api/client";
 
 export default function ClientDetailsPage() {
   const t = useTranslations("Clients");
+  const locale = useLocale();
   const params = useParams<{ clientId: string }>();
   const clientId = params.clientId;
 
@@ -54,6 +55,15 @@ export default function ClientDetailsPage() {
     setIsFormOpen(false);
   }
 
+  function formatDate(value: string) {
+    return new Intl.DateTimeFormat(locale, {
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(new Date(value));
+  }
+
+  const isArchived = Boolean(client?.archived_at);
+
   return (
     <AppShell>
       <div className="mb-6">
@@ -78,12 +88,24 @@ export default function ClientDetailsPage() {
           role="alert"
           className="rounded-xl border bg-card p-8 text-center"
         >
-          <p className="font-medium">{t("detailsLoadError")}</p>
+          <p className="font-medium">
+            {t("detailsLoadError")}
+          </p>
+
           {error && (
             <p className="mt-2 text-sm text-muted-foreground">
               {error}
             </p>
           )}
+
+          <button
+            type="button"
+            onClick={() => void loadClient()}
+            className="mt-5 inline-flex h-10 items-center gap-2 rounded-md border px-4 text-sm font-medium transition hover:bg-muted"
+          >
+            <RefreshCw className="size-4" />
+            {t("retry")}
+          </button>
         </div>
       ) : (
         <>
@@ -93,9 +115,23 @@ export default function ClientDetailsPage() {
                 CaterFlow / {t("section")}
               </p>
 
-              <h1 className="mt-2 text-2xl font-bold tracking-tight">
-                {client.name}
-              </h1>
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                <h1 className="text-2xl font-bold tracking-tight">
+                  {client.name}
+                </h1>
+
+                <span
+                  className={
+                    isArchived
+                      ? "rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground"
+                      : "rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400"
+                  }
+                >
+                  {isArchived
+                    ? t("archivedStatus")
+                    : t("activeStatus")}
+                </span>
+              </div>
 
               <p className="mt-1 text-sm text-muted-foreground">
                 {t("detailsDescription")}
@@ -119,7 +155,10 @@ export default function ClientDetailsPage() {
               </h2>
 
               <div className="grid gap-5 sm:grid-cols-2">
-                <DetailItem label={t("name")} value={client.name} />
+                <DetailItem
+                  label={t("name")}
+                  value={client.name}
+                />
 
                 <DetailItem
                   label={t("type")}
@@ -143,8 +182,15 @@ export default function ClientDetailsPage() {
               </h2>
 
               <div className="grid gap-5 sm:grid-cols-2">
-                <DetailItem label={t("email")} value={client.email} />
-                <DetailItem label={t("phone")} value={client.phone} />
+                <DetailItem
+                  label={t("email")}
+                  value={client.email}
+                />
+
+                <DetailItem
+                  label={t("phone")}
+                  value={client.phone}
+                />
               </div>
             </section>
 
@@ -169,7 +215,10 @@ export default function ClientDetailsPage() {
                   value={client.postal_code}
                 />
 
-                <DetailItem label={t("city")} value={client.city} />
+                <DetailItem
+                  label={t("city")}
+                  value={client.city}
+                />
 
                 <DetailItem
                   label={t("province")}
@@ -185,7 +234,10 @@ export default function ClientDetailsPage() {
 
             {client.notes && (
               <section className="rounded-xl border bg-card p-6 shadow-sm">
-                <h2 className="mb-3 font-semibold">{t("notes")}</h2>
+                <h2 className="mb-3 font-semibold">
+                  {t("notes")}
+                </h2>
+
                 <p className="whitespace-pre-wrap text-sm text-muted-foreground">
                   {client.notes}
                 </p>
@@ -200,18 +252,12 @@ export default function ClientDetailsPage() {
               <div className="grid gap-5 sm:grid-cols-2">
                 <DetailItem
                   label={t("createdAt")}
-                  value={new Intl.DateTimeFormat(undefined, {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  }).format(new Date(client.created_at))}
+                  value={formatDate(client.created_at)}
                 />
 
                 <DetailItem
                   label={t("updatedAt")}
-                  value={new Intl.DateTimeFormat(undefined, {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  }).format(new Date(client.updated_at))}
+                  value={formatDate(client.updated_at)}
                 />
               </div>
             </section>
@@ -242,7 +288,10 @@ function DetailItem({
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </p>
-      <p className="mt-1 text-sm font-medium">{value || "—"}</p>
+
+      <p className="mt-1 text-sm font-medium">
+        {value || "—"}
+      </p>
     </div>
   );
 }

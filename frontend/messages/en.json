@@ -295,6 +295,10 @@
     "all": "All",
     "restore": "Restore",
     "restoredSuccess": "Client restored successfully.",
-    "restoreError": "Could not restore the client."
+    "restoreError": "Could not restore the client.",
+    "activeStatus": "Active",
+    "archivedStatus": "Archived",
+    "retry": "Try again",
+    "viewDetails": "View details"
   }
 }

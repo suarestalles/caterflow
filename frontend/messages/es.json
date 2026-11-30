@@ -295,6 +295,10 @@
     "all": "Todos",
     "restore": "Reactivar",
     "restoredSuccess": "Cliente reactivado correctamente.",
-    "restoreError": "No se pudo reactivar el cliente."
+    "restoreError": "No se pudo reactivar el cliente.",
+    "activeStatus": "Activo",
+    "archivedStatus": "Archivado",
+    "retry": "Intentar de nuevo",
+    "viewDetails": "Ver detalles"
   }
 }

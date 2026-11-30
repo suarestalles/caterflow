@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Archive,
+  Eye,
   Loader2,
   Pencil,
   Plus,
@@ -20,6 +21,7 @@ import {
   type Client,
 } from "@/components/clients/client-form-modal";
 import { apiRequest, ApiError } from "@/lib/api/client";
+import { Link } from "@/i18n/navigation";
 
 type ClientListResponse = {
   items: Client[];
@@ -393,55 +395,64 @@ export default function ClientsPage() {
                           dateStyle: "medium",
                         }).format(new Date(client.created_at))}
                       </td>
-
-                      <td className="px-3 py-4">
-                        <div className="flex justify-end gap-2">
-                          {client.archived_at ? (
-                            <button
-                              type="button"
-                              onClick={() => void handleRestore(client)}
-                              disabled={isProcessing}
-                              title={t("restore")}
-                              aria-label={t("restore")}
-                              className="flex size-9 items-center justify-center rounded-md border text-muted-foreground transition hover:border-primary/30 hover:bg-primary/10 hover:text-primary disabled:opacity-50"
+                        <td className="px-3 py-4">
+                          <div className="flex justify-end gap-2">
+                            <Link
+                              href={`/clients/${client.id}`}
+                              title={t("viewDetails")}
+                              aria-label={t("viewDetails")}
+                              className="flex size-9 items-center justify-center rounded-md border text-muted-foreground transition hover:bg-muted"
                             >
-                              {isProcessing ? (
-                                <Loader2 className="size-4 animate-spin" />
-                              ) : (
-                                <RotateCcw className="size-4" />
-                              )}
-                            </button>
-                          ) : (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => handleEdit(client)}
-                                disabled={isProcessing}
-                                title={t("edit")}
-                                aria-label={t("edit")}
-                                className="flex size-9 items-center justify-center rounded-md border text-muted-foreground transition hover:bg-muted disabled:opacity-50"
-                              >
-                                <Pencil className="size-4" />
-                              </button>
+                              <Eye className="size-4" />
+                            </Link>
 
+                            {client.archived_at ? (
                               <button
                                 type="button"
-                                onClick={() => void handleArchive(client)}
+                                onClick={() => void handleRestore(client)}
                                 disabled={isProcessing}
-                                title={t("archive")}
-                                aria-label={t("archive")}
-                                className="flex size-9 items-center justify-center rounded-md border text-muted-foreground transition hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+                                title={t("restore")}
+                                aria-label={t("restore")}
+                                className="flex size-9 items-center justify-center rounded-md border text-muted-foreground transition hover:border-primary/30 hover:bg-primary/10 hover:text-primary disabled:opacity-50"
                               >
                                 {isProcessing ? (
                                   <Loader2 className="size-4 animate-spin" />
                                 ) : (
-                                  <Archive className="size-4" />
+                                  <RotateCcw className="size-4" />
                                 )}
                               </button>
-                            </>
-                          )}
-                        </div>
-                      </td>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleEdit(client)}
+                                  disabled={isProcessing}
+                                  title={t("edit")}
+                                  aria-label={t("edit")}
+                                  className="flex size-9 items-center justify-center rounded-md border text-muted-foreground transition hover:bg-muted disabled:opacity-50"
+                                >
+                                  <Pencil className="size-4" />
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => void handleArchive(client)}
+                                  disabled={isProcessing}
+                                  title={t("archive")}
+                                  aria-label={t("archive")}
+                                  className="flex size-9 items-center justify-center rounded-md border text-muted-foreground transition hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+                                >
+                                  {isProcessing ? (
+                                    <Loader2 className="size-4 animate-spin" />
+                                  ) : (
+                                    <Archive className="size-4" />
+                                  )}
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+
                     </tr>
                   );
                 })
