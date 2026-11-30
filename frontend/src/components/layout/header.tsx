@@ -22,10 +22,12 @@ export function Header({ onToggleSidebar }: HeaderProps) {
   const locale = useLocale();
   const pathname = usePathname();
 
-  const { logout } = useAuth();
+  const { logout, session, switchTenant } = useAuth();
   const router = useRouter();
 
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isSwitchingTenant, setIsSwitchingTenant] = useState(false);
+  const [tenantSwitchError, setTenantSwitchError] = useState("");
 
   async function handleLogout() {
     if (isLoggingOut) return;
@@ -37,6 +39,26 @@ export function Header({ onToggleSidebar }: HeaderProps) {
       router.replace("/login");
     } finally {
       setIsLoggingOut(false);
+    }
+  }
+
+  async function handleTenantChange(tenantId: string) {
+    if (!tenantId || tenantId === session?.tenant?.id) return;
+
+    setTenantSwitchError("");
+    setIsSwitchingTenant(true);
+
+    try {
+      await switchTenant(tenantId);
+      router.refresh();
+    } catch (error) {
+      setTenantSwitchError(
+        error instanceof Error
+          ? error.message
+          : t("tenantSwitchError"),
+      );
+    } finally {
+      setIsSwitchingTenant(false);
     }
   }
 
@@ -69,6 +91,23 @@ export function Header({ onToggleSidebar }: HeaderProps) {
       </div>
 
       <div className="flex shrink-0 items-center gap-3 sm:gap-5">
+        {(session?.available_tenants?.length ?? 0) > 1 && (
+          <select
+            aria-label={t("switchTenant")}
+            value={session?.tenant?.id ?? ""}
+            disabled={isSwitchingTenant}
+            onChange={(event) => {
+              void handleTenantChange(event.target.value);
+            }}
+            className="h-9 max-w-40 rounded-lg border border-border bg-white px-2 text-sm font-medium text-foreground outline-none focus:ring-2 focus:ring-primary disabled:opacity-60 sm:max-w-52"
+          >
+            {session?.available_tenants?.map((tenant) => (
+              <option key={tenant.id} value={tenant.id}>
+                {tenant.name}
+              </option>
+            ))}
+          </select>
+        )}
         <select
           aria-label="Idioma"
           value={locale}
@@ -81,6 +120,16 @@ export function Header({ onToggleSidebar }: HeaderProps) {
             </option>
           ))}
         </select>
+
+        {tenantSwitchError && (
+          <span
+            role="alert"
+            className="hidden max-w-48 truncate text-xs text-destructive lg:block"
+            title={tenantSwitchError}
+          >
+            {tenantSwitchError}
+          </span>
+        )}
 
         <button
           type="button"

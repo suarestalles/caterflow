@@ -10,16 +10,19 @@ import {
   type ReactNode,
 } from "react";
 
+export type TenantInfo = {
+  id: string;
+  name: string;
+};
+
 export type AuthSession = {
   user: {
     id: string;
     full_name: string;
     email: string;
   };
-  tenant?: {
-    id: string;
-    name: string;
-  };
+  tenant?: TenantInfo;
+  available_tenants?: TenantInfo[];
   is_platform_admin?: boolean;
 };
 
@@ -28,13 +31,12 @@ type AuthContextValue = {
   isLoading: boolean;
   error: string | null;
   reloadSession: () => Promise<boolean>;
+  switchTenant: (tenantId: string) => Promise<boolean>;
   logout: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-// Compartilha a mesma requisição durante montagens simultâneas,
-// inclusive as verificações adicionais do React Strict Mode.
 let sessionRequest: Promise<AuthSession | null> | null = null;
 
 async function requestSession(): Promise<AuthSession | null> {
@@ -71,12 +73,50 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return currentSession !== null;
     } catch {
       setSession(null);
-      setError("Não foi possível verificar sua sessão. Verifique sua conexão.");
+      setError(
+        "Não foi possível verificar sua sessão. Verifique sua conexão.",
+      );
       return false;
     } finally {
       setIsLoading(false);
     }
   }, []);
+
+  const switchTenant = useCallback(
+    async (tenantId: string) => {
+      const response = await fetch("/api/auth/switch-tenant", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          tenant_id: tenantId,
+        }),
+      });
+
+      const result = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        throw new Error(
+          typeof result?.message === "string"
+            ? result.message
+            : "Não foi possível trocar de empresa.",
+        );
+      }
+
+      const authenticated = await reloadSession();
+
+      if (!authenticated) {
+        throw new Error(
+          "A troca foi realizada, mas não foi possível atualizar a sessão.",
+        );
+      }
+
+      return true;
+    },
+    [reloadSession],
+  );
 
   const logout = useCallback(async () => {
     try {
@@ -100,6 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isLoading,
         error,
         reloadSession,
+        switchTenant,
         logout,
       }}
     >

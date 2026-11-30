@@ -500,3 +500,87 @@ export async function handleSelectTenant(request: Request) {
 
   return response;
 }
+
+export async function handleSwitchTenant(request: Request) {
+  const requestUrl = new URL(request.url);
+  const origin = request.headers.get("origin");
+
+  if (!origin || origin !== requestUrl.origin) {
+    return NextResponse.json(
+      { message: "Origem não permitida." },
+      { status: 403 },
+    );
+  }
+
+  let payload: { tenant_id?: unknown };
+
+  try {
+    payload = await request.json();
+  } catch {
+    return NextResponse.json(
+      { message: "Corpo da requisição inválido." },
+      { status: 400 },
+    );
+  }
+
+  if (
+    typeof payload.tenant_id !== "string" ||
+    !payload.tenant_id.trim()
+  ) {
+    return NextResponse.json(
+      { message: "Selecione uma empresa." },
+      { status: 400 },
+    );
+  }
+
+  const cookieStore = await cookies();
+
+  const accessToken = cookieStore.get(AUTH_COOKIES.access)?.value;
+  const sessionType = cookieStore.get(AUTH_COOKIES.type)?.value;
+
+  if (!accessToken || sessionType !== "tenant") {
+    const response = NextResponse.json(
+      { message: "Sessão inválida." },
+      { status: 401 },
+    );
+
+    clearAuthCookies(response);
+    return response;
+  }
+
+  const backendResponse = await backendFetch("/auth/switch-tenant", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({
+      tenant_id: payload.tenant_id,
+    }),
+  });
+
+  if (!backendResponse) {
+    return NextResponse.json(
+      { message: "Não foi possível conectar ao servidor." },
+      { status: 503 },
+    );
+  }
+
+  if (!backendResponse.ok) {
+    const error = await backendError(backendResponse);
+
+    return NextResponse.json(error, {
+      status: backendResponse.status,
+    });
+  }
+
+  const tokens = (await backendResponse.json()) as TokenResponse;
+
+  const response = NextResponse.json({
+    authenticated: true,
+  });
+
+  setAuthCookies(response, tokens, "tenant");
+
+  return response;
+}

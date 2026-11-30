@@ -18,7 +18,9 @@
     "search": "Search",
     "notifications": "Notifications",
     "logout": "Sign out",
-    "loggingOut": "Signing out..."
+    "loggingOut": "Signing out...",
+    "switchTenant": "Switch company",
+    "tenantSwitchError": "Could not switch company."
   },
   "Dashboard": {
     "title": "Dashboard",
