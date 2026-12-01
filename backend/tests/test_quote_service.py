@@ -1,4 +1,5 @@
 
+from datetime import datetime
 from decimal import Decimal
 from uuid import uuid4
 
@@ -7,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.db.tenant_session import TenantSession
 from app.models.client import Client
+from app.models.event import Event
 from app.models.menu import Menu
 from app.models.product import Product, ProductType
 from app.models.quote import QuoteStatus
@@ -17,6 +19,7 @@ from app.services.quotes import (
     QuoteMenuNotFoundError,
     QuoteNotFoundError,
     QuoteProductNotFoundError,
+    accept_quote,
     create_quote,
     duplicate_quote,
     get_quote,
@@ -703,5 +706,158 @@ def test_create_quote_rejects_archived_menu(db_session):
                     ],
                 ),
             )
+    finally:
+        db.close()
+
+
+
+def test_accept_quote_creates_event_and_updates_quote(db_session):
+    tenant, client = create_tenant_and_client(db_session)
+    db = create_tenant_session(db_session, tenant.id)
+
+    try:
+        quote = create_quote(
+            db,
+            data=quote_data(client.id),
+        )
+
+        send_quote(db, quote_id=quote.id)
+
+        event = accept_quote(
+            db,
+            quote_id=quote.id,
+            data={
+                "starts_at": datetime.fromisoformat(
+                    "2027-01-15T10:00:00+01:00"
+                ),
+                "ends_at": datetime.fromisoformat(
+                    "2027-01-15T18:00:00+01:00"
+                ),
+                "guest_count": 100,
+                "address_line": "Calle de Ejemplo, 123",
+                "address_line_2": None,
+                "postal_code": "46001",
+                "city": "Valencia",
+                "province": "Valencia",
+                "country": "ES",
+            },
+        )
+
+        updated_quote = get_quote(
+            db,
+            quote_id=quote.id,
+        )
+
+        assert isinstance(event, Event)
+        assert event.id is not None
+        assert event.tenant_id == tenant.id
+        assert event.client_id == client.id
+        assert event.name == quote.title
+        assert event.status == "draft"
+        assert event.guest_count == 100
+
+        assert event.address_line == "Calle de Ejemplo, 123"
+        assert event.postal_code == "46001"
+        assert event.city == "Valencia"
+        assert event.province == "Valencia"
+        assert event.country == "ES"
+
+        assert updated_quote.status == QuoteStatus.ACCEPTED
+        assert updated_quote.event_id == event.id
+
+    finally:
+        db.close()
+
+
+def test_accept_quote_rejects_draft_quote(db_session):
+    tenant, client = create_tenant_and_client(db_session)
+    db = create_tenant_session(db_session, tenant.id)
+
+    try:
+        quote = create_quote(
+            db,
+            data=quote_data(client.id),
+        )
+
+        with pytest.raises(InvalidQuoteDataError):
+            accept_quote(
+                db,
+                quote_id=quote.id,
+                data={
+                    "starts_at": datetime.fromisoformat(
+                        "2027-01-15T10:00:00+01:00"
+                    ),
+                    "ends_at": datetime.fromisoformat(
+                        "2027-01-15T18:00:00+01:00"
+                    ),
+                    "guest_count": 100,
+                    "address_line": "Calle de Ejemplo, 123",
+                    "postal_code": "46001",
+                    "city": "Valencia",
+                    "province": "Valencia",
+                    "country": "ES",
+                },
+            )
+
+    finally:
+        db.close()
+
+
+def test_accept_quote_rejects_already_converted_quote(db_session):
+    tenant, client = create_tenant_and_client(db_session)
+    db = create_tenant_session(db_session, tenant.id)
+
+    try:
+        quote = create_quote(
+            db,
+            data=quote_data(client.id),
+        )
+
+        send_quote(db, quote_id=quote.id)
+
+        event = accept_quote(
+            db,
+            quote_id=quote.id,
+            data={
+                "starts_at": datetime.fromisoformat(
+                    "2027-01-15T10:00:00+01:00"
+                ),
+                "ends_at": datetime.fromisoformat(
+                    "2027-01-15T18:00:00+01:00"
+                ),
+                "guest_count": 100,
+                "address_line": "Calle de Ejemplo, 123",
+                "postal_code": "46001",
+                "city": "Valencia",
+                "province": "Valencia",
+                "country": "ES",
+            },
+        )
+
+        with pytest.raises(InvalidQuoteDataError):
+            accept_quote(
+                db,
+                quote_id=quote.id,
+                data={
+                    "starts_at": datetime.fromisoformat(
+                        "2027-01-15T10:00:00+01:00"
+                    ),
+                    "ends_at": datetime.fromisoformat(
+                        "2027-01-15T18:00:00+01:00"
+                    ),
+                    "guest_count": 100,
+                    "address_line": "Calle de Ejemplo, 123",
+                    "postal_code": "46001",
+                    "city": "Valencia",
+                    "province": "Valencia",
+                    "country": "ES",
+                },
+            )
+
+        updated_quote = get_quote(db, quote_id=quote.id)
+
+        assert updated_quote.event_id == event.id
+        assert updated_quote.status == QuoteStatus.ACCEPTED
+
     finally:
         db.close()

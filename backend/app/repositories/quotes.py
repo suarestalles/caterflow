@@ -96,7 +96,7 @@ def duplicate_quote(
 ) -> Quote:
     duplicated = Quote(
         client_id=original.client_id,
-        event_id=original.event_id,
+        event_id=None,
         quote_number=quote_number,
         title=original.title,
         description=original.description,
@@ -129,3 +129,22 @@ def duplicate_quote(
     db.refresh(duplicated)
 
     return duplicated
+
+
+def delete_quote(db: Session, *, quote: Quote) -> None:
+    db.delete(quote)
+    db.flush()
+
+
+def get_quote_by_id_for_update(
+    db: Session,
+    *,
+    quote_id: UUID,
+) -> Quote | None:
+    statement = (
+        select(Quote)
+        .options(selectinload(Quote.items))
+        .where(Quote.id == quote_id)
+        .with_for_update()
+    )
+    return db.scalar(statement)

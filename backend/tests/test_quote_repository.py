@@ -329,3 +329,44 @@ def test_update_quote_updates_fields(db_session):
         assert updated.title == "Updated Quote"
     finally:
         db.close()
+
+
+
+def test_duplicate_quote_does_not_copy_event_id(db_session):
+    from app.models.event import Event
+    from datetime import datetime, timezone
+
+    tenant, client = create_tenant_and_client(db_session)
+    db = create_tenant_session(db_session, tenant.id)
+
+    try:
+        event = Event(
+            tenant_id=tenant.id,
+            client_id=client.id,
+            name="Original Event",
+            starts_at=datetime(2027, 1, 15, 10, tzinfo=timezone.utc),
+            ends_at=datetime(2027, 1, 15, 18, tzinfo=timezone.utc),
+            guest_count=100,
+            status="draft",
+        )
+        db.add(event)
+        db.flush()
+
+        original = create_persisted_quote(
+            db,
+            client.id,
+            event_id=event.id,
+        )
+
+        duplicated = quote_repository.duplicate_quote(
+            db,
+            original=original,
+            quote_number="Q-000002",
+        )
+
+        assert original.event_id == event.id
+        assert duplicated.event_id is None
+        assert duplicated.status == "draft"
+
+    finally:
+        db.close()

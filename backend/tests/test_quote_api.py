@@ -17,6 +17,7 @@ from app.db.session import get_db
 from app.db.tenant_session import TenantSession
 from app.main import app
 from app.models.client import Client
+from app.models.event import Event
 from app.models.membership import Membership
 from app.models.membership_role import MembershipRole
 from app.models.permission import Permission
@@ -872,3 +873,283 @@ def test_duplicate_quote_preserves_catalog_product_snapshot(
 
     assert duplicated["subtotal"] == original["subtotal"]
     assert duplicated["total_amount"] == original["total_amount"]
+
+
+
+def create_accept_quote_payload(**overrides):
+    payload = {
+        "starts_at": "2027-01-15T10:00:00+01:00",
+        "ends_at": "2027-01-15T18:00:00+01:00",
+        "guest_count": 100,
+        "address_line": "Calle de Ejemplo, 123",
+        "address_line_2": "Local 2",
+        "postal_code": "46001",
+        "city": "Valencia",
+        "province": "Valencia",
+        "country": "ES",
+    }
+    payload.update(overrides)
+    return payload
+
+
+def create_sent_quote(client, client_id):
+    created = client.post(
+        "/api/v1/quotes/",
+        json=create_quote_payload(client_id),
+    )
+    assert created.status_code == 201
+
+    quote_id = created.json()["id"]
+
+    sent = client.post(
+        f"/api/v1/quotes/{quote_id}/send",
+    )
+    assert sent.status_code == 200
+
+    return quote_id
+
+
+def test_accept_quote_creates_event_and_updates_quote(
+    db_session,
+    api_client,
+):
+    client, tenant, _ = api_client
+    quote_client = create_client_for_tenant(db_session, tenant)
+
+    with client:
+        quote_id = create_sent_quote(client, quote_client.id)
+
+        response = client.post(
+            f"/api/v1/quotes/{quote_id}/accept",
+            json=create_accept_quote_payload(),
+        )
+
+        quote_response = client.get(
+            f"/api/v1/quotes/{quote_id}",
+        )
+
+    assert response.status_code == 201
+
+    event = response.json()
+
+    assert event["name"] == "Corporate Catering"
+    assert event["client_id"] == str(quote_client.id)
+    assert event["tenant_id"] == str(tenant.id)
+    assert event["status"] == "draft"
+    assert event["guest_count"] == 100
+
+    assert event["address_line"] == "Calle de Ejemplo, 123"
+    assert event["address_line_2"] == "Local 2"
+    assert event["postal_code"] == "46001"
+    assert event["city"] == "Valencia"
+    assert event["province"] == "Valencia"
+    assert event["country"] == "ES"
+
+    assert quote_response.status_code == 200
+    assert quote_response.json()["status"] == "accepted"
+    assert quote_response.json()["event_id"] == event["id"]
+
+
+def test_accept_quote_with_draft_status_returns_422(
+    db_session,
+    api_client,
+):
+    client, tenant, _ = api_client
+    quote_client = create_client_for_tenant(db_session, tenant)
+
+    with client:
+        created = client.post(
+            "/api/v1/quotes/",
+            json=create_quote_payload(quote_client.id),
+        )
+
+        quote_id = created.json()["id"]
+
+        response = client.post(
+            f"/api/v1/quotes/{quote_id}/accept",
+            json=create_accept_quote_payload(),
+        )
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "initial_status",
+    ["rejected", "expired", "cancelled", "accepted"],
+)
+def test_accept_quote_with_terminal_status_returns_422(
+    db_session,
+    api_client,
+    initial_status,
+):
+    client, tenant, _ = api_client
+    quote_client = create_client_for_tenant(db_session, tenant)
+
+    with client:
+        created = client.post(
+            "/api/v1/quotes/",
+            json=create_quote_payload(quote_client.id),
+        )
+
+        quote_id = created.json()["id"]
+
+        # Altera o status diretamente no banco para preparar o cenário.
+        from app.models.quote import Quote
+
+        quote = db_session.get(Quote, quote_id)
+        quote.status = initial_status
+        db_session.flush()
+
+        response = client.post(
+            f"/api/v1/quotes/{quote_id}/accept",
+            json=create_accept_quote_payload(),
+        )
+
+    assert response.status_code == 422
+
+
+def test_accept_quote_already_converted_returns_422(
+    db_session,
+    api_client,
+):
+    client, tenant, _ = api_client
+    quote_client = create_client_for_tenant(db_session, tenant)
+
+    with client:
+        quote_id = create_sent_quote(client, quote_client.id)
+
+        first_response = client.post(
+            f"/api/v1/quotes/{quote_id}/accept",
+            json=create_accept_quote_payload(),
+        )
+
+        second_response = client.post(
+            f"/api/v1/quotes/{quote_id}/accept",
+            json=create_accept_quote_payload(),
+        )
+
+    assert first_response.status_code == 201
+    assert second_response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {
+            "starts_at": "2027-01-15T10:00:00+01:00",
+            "ends_at": "2027-01-15T18:00:00+01:00",
+            "guest_count": 100,
+            "postal_code": "46001",
+            "city": "Valencia",
+            "province": "Valencia",
+        },
+        create_accept_quote_payload(guest_count=0),
+        create_accept_quote_payload(
+            starts_at="2027-01-15T18:00:00+01:00",
+            ends_at="2027-01-15T10:00:00+01:00",
+        ),
+        create_accept_quote_payload(
+            starts_at="2027-01-15T10:00:00",
+        ),
+    ],
+)
+def test_accept_quote_with_invalid_event_data_returns_422(
+    db_session,
+    api_client,
+    payload,
+):
+    client, tenant, _ = api_client
+    quote_client = create_client_for_tenant(db_session, tenant)
+
+    with client:
+        quote_id = create_sent_quote(client, quote_client.id)
+
+        response = client.post(
+            f"/api/v1/quotes/{quote_id}/accept",
+            json=payload,
+        )
+
+    assert response.status_code == 422
+
+
+def test_accept_quote_from_another_tenant_returns_404(
+    db_session,
+    api_client,
+):
+    client, _, _ = api_client
+
+    other_tenant = create_tenant(
+        db_session,
+        name="Other Tenant",
+    )
+    other_client = create_client_for_tenant(
+        db_session,
+        other_tenant,
+    )
+
+    other_db = TenantSession(
+        bind=db_session.connection(),
+        join_transaction_mode="create_savepoint",
+        tenant_id=other_tenant.id,
+    )
+
+    try:
+        from app.services.quotes import create_quote, send_quote
+
+        quote = create_quote(
+            other_db,
+            data=create_quote_payload(other_client.id),
+        )
+
+        send_quote(other_db, quote_id=quote.id)
+        quote_id = quote.id
+    finally:
+        other_db.close()
+
+    with client:
+        response = client.post(
+            f"/api/v1/quotes/{quote_id}/accept",
+            json=create_accept_quote_payload(),
+        )
+
+    assert response.status_code == 404
+
+
+def test_accept_quote_without_permission_returns_403(
+    db_session,
+):
+    client, tenant, _ = api_client_factory(
+        db_session,
+        permissions=[PermissionCode.QUOTES_READ],
+    )
+
+    try:
+        quote_client = create_client_for_tenant(db_session, tenant)
+
+        from app.services.quotes import create_quote, send_quote
+
+        db = TenantSession(
+            bind=db_session.connection(),
+            join_transaction_mode="create_savepoint",
+            tenant_id=tenant.id,
+        )
+
+        try:
+            quote = create_quote(
+                db,
+                data=create_quote_payload(quote_client.id),
+            )
+            send_quote(db, quote_id=quote.id)
+            quote_id = quote.id
+        finally:
+            db.close()
+
+        with client:
+            response = client.post(
+                f"/api/v1/quotes/{quote_id}/accept",
+                json=create_accept_quote_payload(),
+            )
+
+        assert response.status_code == 403
+    finally:
+        app.dependency_overrides.clear()

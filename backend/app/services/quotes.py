@@ -25,6 +25,14 @@ class QuoteNotFoundError(Exception):
     pass
 
 
+class QuoteCannotBeDeletedError(Exception):
+    pass
+
+
+class InvalidQuoteStatusTransitionError(Exception):
+    pass
+
+
 class QuoteClientNotFoundError(Exception):
     pass
 
@@ -46,6 +54,20 @@ class InvalidQuoteDataError(Exception):
 
 
 CENT = Decimal("0.01")
+
+
+ALLOWED_STATUS_TRANSITIONS = {
+    QuoteStatus.DRAFT: {
+        QuoteStatus.SENT,
+        QuoteStatus.CANCELLED,
+    },
+    QuoteStatus.SENT: {
+        QuoteStatus.ACCEPTED,
+        QuoteStatus.REJECTED,
+        QuoteStatus.EXPIRED,
+        QuoteStatus.CANCELLED,
+    },
+}
 
 
 def _money(value: Decimal | int | str) -> Decimal:
@@ -453,6 +475,118 @@ def duplicate_quote(
         db.refresh(duplicated)
 
         return duplicated
+
+    except Exception:
+        db.rollback()
+        raise
+
+
+def delete_quote(db: Session, *, quote_id: UUID) -> None:
+    try:
+        quote = get_quote(db, quote_id=quote_id)
+
+        if quote.status != QuoteStatus.DRAFT:
+            raise QuoteCannotBeDeletedError(
+                "Only draft quotes can be deleted."
+            )
+
+        quote_repository.delete_quote(db, quote=quote)
+        db.commit()
+
+    except Exception:
+        db.rollback()
+        raise
+
+
+def update_quote_status(
+    db: Session,
+    *,
+    quote_id: UUID,
+    new_status: QuoteStatus,
+) -> Quote:
+    try:
+        quote = get_quote(db, quote_id=quote_id)
+
+        allowed_statuses = ALLOWED_STATUS_TRANSITIONS.get(
+            QuoteStatus(quote.status),
+            set(),
+        )
+
+        if new_status not in allowed_statuses:
+            raise InvalidQuoteStatusTransitionError(
+                f"Cannot change quote status from "
+                f"'{quote.status}' to '{new_status.value}'."
+            )
+
+        quote.status = new_status
+
+        db.flush()
+        db.commit()
+        db.refresh(quote)
+
+        return quote
+
+    except Exception:
+        db.rollback()
+        raise
+
+
+def accept_quote(
+    db: Session,
+    *,
+    quote_id: UUID,
+    data: dict[str, Any],
+) -> Event:
+    try:
+        quote = quote_repository.get_quote_by_id_for_update(
+            db,
+            quote_id=quote_id,
+        )
+
+        if quote is None:
+            raise QuoteNotFoundError("Quote not found.")
+
+        if quote.status != QuoteStatus.SENT:
+            raise InvalidQuoteDataError(
+                "Only sent quotes can be accepted."
+            )
+
+        if quote.event_id is not None:
+            raise InvalidQuoteDataError(
+                "This quote has already been converted into an event."
+            )
+
+        _validate_client(
+            db,
+            client_id=quote.client_id,
+        )
+
+        event = event_repository.create_event(
+            db,
+            data={
+                "client_id": quote.client_id,
+                "name": quote.title,
+                "starts_at": data["starts_at"],
+                "ends_at": data["ends_at"],
+                "guest_count": data["guest_count"],
+                "status": "draft",
+                "address_line": data["address_line"],
+                "address_line_2": data.get("address_line_2"),
+                "postal_code": data["postal_code"],
+                "city": data["city"],
+                "province": data["province"],
+                "country": data.get("country", "ES"),
+            },
+        )
+
+        quote.event_id = event.id
+        quote.status = QuoteStatus.ACCEPTED.value
+
+        db.flush()
+        db.commit()
+        db.refresh(event)
+
+        return event
 
     except Exception:
         db.rollback()

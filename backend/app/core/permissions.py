@@ -19,6 +19,7 @@ class PermissionCode(StrEnum):
     QUOTES_CREATE = "quotes.create"
     QUOTES_UPDATE = "quotes.update"
     QUOTES_SEND = "quotes.send"
+    QUOTES_DELETE = "quotes.delete"
 
     # Products
     PRODUCTS_READ = "products.read"
@@ -147,6 +148,11 @@ PERMISSION_CATALOG: tuple[PermissionDefinition, ...] = (
         PermissionCode.QUOTES_SEND,
         "quotes",
         "Send quotes to clients.",
+    ),
+    PermissionDefinition(
+        PermissionCode.QUOTES_DELETE,
+        "quotes",
+        "Delete draft quotes.",
     ),
     # Products
     PermissionDefinition(
@@ -405,6 +411,7 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, frozenset[PermissionCode]] = {
             PermissionCode.QUOTES_CREATE,
             PermissionCode.QUOTES_UPDATE,
             PermissionCode.QUOTES_SEND,
+            PermissionCode.QUOTES_DELETE,
             PermissionCode.PRODUCTS_READ,
             PermissionCode.PRODUCTS_CREATE,
             PermissionCode.PRODUCTS_UPDATE,

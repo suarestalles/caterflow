@@ -6,15 +6,20 @@ from sqlalchemy.orm import Session
 
 from app.api.v1.deps import get_current_tenant_db, require_permission
 from app.models.quote import QuoteStatus
+from app.schemas.event import EventResponse
 from app.schemas.quote import (
+    QuoteAccept,
     QuoteCreate,
     QuoteListResponse,
     QuoteResponse,
     QuoteUpdate,
+    QuoteStatusUpdate
 )
 from app.services import quotes as quote_service
 from app.services.quotes import (
     InvalidQuoteDataError,
+    InvalidQuoteStatusTransitionError,
+    QuoteCannotBeDeletedError,
     QuoteClientNotFoundError,
     QuoteEventNotFoundError,
     QuoteMenuNotFoundError,
@@ -206,5 +211,93 @@ def duplicate_quote(
     except QuoteNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+
+
+@router.patch(
+    "/{quote_id}/status",
+    response_model=QuoteResponse,
+    dependencies=[Depends(require_permission("quotes.update"))],
+)
+def update_quote_status(
+    quote_id: UUID,
+    data: QuoteStatusUpdate,
+    db: Session = Depends(get_current_tenant_db),
+):
+    try:
+        return quote_service.update_quote_status(
+            db,
+            quote_id=quote_id,
+            new_status=data.status,
+        )
+    except QuoteNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    except InvalidQuoteStatusTransitionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
+
+
+@router.delete(
+    "/{quote_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_permission("quotes.delete"))],
+)
+def delete_quote(
+    quote_id: UUID,
+    db: Session = Depends(get_current_tenant_db),
+):
+    try:
+        quote_service.delete_quote(
+            db,
+            quote_id=quote_id,
+        )
+    except QuoteNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    except QuoteCannotBeDeletedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
+
+
+@router.post(
+    "/{quote_id}/accept",
+    response_model=EventResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_permission("quotes.update"))],
+)
+def accept_quote(
+    quote_id: UUID,
+    data: QuoteAccept,
+    db: Session = Depends(get_current_tenant_db),
+):
+    try:
+        return quote_service.accept_quote(
+            db,
+            quote_id=quote_id,
+            data=data.model_dump(),
+        )
+    except QuoteNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    except QuoteClientNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    except InvalidQuoteDataError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),
         ) from exc

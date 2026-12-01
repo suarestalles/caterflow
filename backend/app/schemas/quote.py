@@ -15,6 +15,10 @@ from app.models.product import ProductUnit
 from app.models.quote import QuoteStatus
 
 
+class QuoteStatusUpdate(BaseModel):
+    status: QuoteStatus
+
+
 class QuoteItemCreate(BaseModel):
     product_id: UUID | None = None
     menu_id: UUID | None = None
@@ -193,3 +197,58 @@ class QuoteListResponse(BaseModel):
     total: int
     offset: int
     limit: int
+
+
+class QuoteAccept(BaseModel):
+    starts_at: datetime
+    ends_at: datetime
+    guest_count: int = Field(gt=0)
+
+    address_line: str = Field(min_length=1, max_length=255)
+    address_line_2: str | None = Field(default=None, max_length=255)
+    postal_code: str = Field(min_length=1, max_length=20)
+    city: str = Field(min_length=1, max_length=120)
+    province: str = Field(min_length=1, max_length=120)
+    country: str = Field(default="ES", min_length=2, max_length=2)
+
+    @field_validator(
+        "address_line",
+        "postal_code",
+        "city",
+        "province",
+    )
+    @classmethod
+    def normalize_required_address(cls, value: str) -> str:
+        value = " ".join(value.split())
+        if not value:
+            raise ValueError("This address field is required.")
+        return value
+
+    @field_validator("address_line_2")
+    @classmethod
+    def normalize_optional_address(
+        cls,
+        value: str | None,
+    ) -> str | None:
+        return " ".join(value.split()) or None if value else None
+
+    @field_validator("country")
+    @classmethod
+    def normalize_country(cls, value: str) -> str:
+        value = value.strip().upper()
+        if len(value) != 2:
+            raise ValueError("Country must contain exactly two characters.")
+        return value
+
+    @field_validator("starts_at", "ends_at")
+    @classmethod
+    def validate_timezone(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("Event dates must include timezone information.")
+        return value
+
+    @model_validator(mode="after")
+    def validate_date_range(self):
+        if self.starts_at >= self.ends_at:
+            raise ValueError("Event end must be after event start.")
+        return self
