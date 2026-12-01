@@ -365,6 +365,12 @@
       "hour": "Hour",
       "day": "Day",
       "service": "Service"
-    }
+    },
+    "active": "Active",
+    "inactive": "Archived",
+    "all": "All",
+    "restore": "Restore",
+    "restoredSuccess": "Item restored successfully.",
+    "restoreError": "Could not restore the item."
   }
 }

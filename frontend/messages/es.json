@@ -365,6 +365,12 @@
       "hour": "Hora",
       "day": "Día",
       "service": "Servicio"
-    }
+    },
+    "active": "Activos",
+    "inactive": "Archivados",
+    "all": "Todos",
+    "restore": "Restaurar",
+    "restoredSuccess": "Artículo restaurado correctamente.",
+    "restoreError": "No se pudo restaurar el artículo."
   }
 }

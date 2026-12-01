@@ -150,12 +150,17 @@ export function Header({ onToggleSidebar }: HeaderProps) {
 
         <div className="flex items-center gap-3 border-l border-border pl-3 sm:pl-5">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
-            CF
+            {session?.user.full_name
+              ?.split(' ')
+              .map((name) => name[0])
+              .slice(0, 2)
+              .join('')
+              .toUpperCase()}
           </div>
           <div className="hidden sm:block">
-            <p className="text-sm font-medium">{t("company")}</p>
+            <p className="text-sm font-medium">{session?.user.full_name}</p>
             <p className="text-xs text-muted-foreground">
-              {t("administrator")}
+              {session?.tenant?.name}
             </p>
           </div>
         </div>

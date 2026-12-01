@@ -683,43 +683,55 @@ def test_list_products_filters_by_status(
     ) == sorted(expected_names)
 
 
+
 def test_restore_product_returns_200(
     db_session,
-    api_client,
 ):
-    client, tenant, _ = api_client
+    client, tenant, _ = api_client_factory(
+        db_session,
+        permissions=[PermissionCode.PRODUCTS_RESTORE],
+    )
     product = create_persisted_product(
         db_session,
         tenant,
         is_active=False,
     )
 
-    with client:
-        response = client.post(
-            f"/api/v1/products/{product.id}/restore"
-        )
+    try:
+        with client:
+            response = client.post(
+                f"/api/v1/products/{product.id}/restore"
+            )
 
-    assert response.status_code == 200
-    assert response.json()["is_active"] is True
+        assert response.status_code == 200
+        assert response.json()["is_active"] is True
+    finally:
+        app.dependency_overrides.clear()
 
 
 def test_restore_already_active_product_returns_409(
     db_session,
-    api_client,
 ):
-    client, tenant, _ = api_client
+    client, tenant, _ = api_client_factory(
+        db_session,
+        permissions=[PermissionCode.PRODUCTS_RESTORE],
+    )
     product = create_persisted_product(
         db_session,
         tenant,
         is_active=True,
     )
 
-    with client:
-        response = client.post(
-            f"/api/v1/products/{product.id}/restore"
-        )
+    try:
+        with client:
+            response = client.post(
+                f"/api/v1/products/{product.id}/restore"
+            )
 
-    assert response.status_code == 409
+        assert response.status_code == 409
+    finally:
+        app.dependency_overrides.clear()
+
 
 
 def test_restore_product_without_permission_returns_403(

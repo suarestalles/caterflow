@@ -9,6 +9,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -43,6 +44,7 @@ export default function ProductsPage() {
   const [search, setSearch] = useState("");
   const [type, setType] = useState<"all" | ProductType>("all");
   const [categoryId, setCategoryId] = useState("");
+  const [status, setStatus] = useState<"active" | "inactive" | "all">("active");
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -71,6 +73,7 @@ export default function ProductsPage() {
     const params = new URLSearchParams({
       offset: String(offset),
       limit: String(PAGE_SIZE),
+      status,
     });
 
     if (search) params.set("search", search);
@@ -91,7 +94,7 @@ export default function ProductsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [offset, search, type, categoryId, t]);
+  }, [offset, search, type, categoryId, status, t]);
 
   useEffect(() => {
     void loadCategories();
@@ -163,6 +166,32 @@ export default function ProductsPage() {
     }
   }
 
+  async function handleRestore(product: Product) {
+    setProcessingId(product.id);
+    setError("");
+    setSuccess("");
+
+    try {
+      await apiRequest<Product>(`products/${product.id}/restore`, {
+        method: "POST",
+      });
+
+      setSuccess(t("restoredSuccess"));
+
+      if (products.length === 1 && offset > 0) {
+        setOffset((current) => Math.max(0, current - PAGE_SIZE));
+      } else {
+        setReloadKey((current) => current + 1);
+      }
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : t("restoreError"),
+      );
+    } finally {
+      setProcessingId(null);
+    }
+  }
+
   const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -223,7 +252,7 @@ export default function ProductsPage() {
           </div>
         </div>
 
-        <div className="mb-5 grid gap-2 sm:grid-cols-[1fr_180px_200px]">
+        <div className="mb-5 grid gap-2 sm:grid-cols-[1fr_160px_180px_160px]">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <input
@@ -262,6 +291,20 @@ export default function ProductsPage() {
                 {category.name}
               </option>
             ))}
+          </select>
+
+          <select
+            value={status}
+            onChange={(event) => {
+              setOffset(0);
+              setStatus(event.target.value as "active" | "inactive" | "all");
+              setSuccess("");
+            }}
+            className="h-10 rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary"
+          >
+            <option value="active">{t("active")}</option>
+            <option value="inactive">{t("inactive")}</option>
+            <option value="all">{t("all")}</option>
           </select>
         </div>
 
@@ -361,31 +404,50 @@ export default function ProductsPage() {
 
                       <td className="px-3 py-4">
                         <div className="flex justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleEdit(product)}
-                            disabled={isProcessing}
-                            title={t("edit")}
-                            aria-label={t("edit")}
-                            className="flex size-9 items-center justify-center rounded-md border text-muted-foreground transition hover:bg-muted disabled:opacity-50"
-                          >
-                            <Pencil className="size-4" />
-                          </button>
+                          {product.is_active ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleEdit(product)}
+                                disabled={isProcessing}
+                                title={t("edit")}
+                                aria-label={t("edit")}
+                                className="flex size-9 items-center justify-center rounded-md border text-muted-foreground transition hover:bg-muted disabled:opacity-50"
+                              >
+                                <Pencil className="size-4" />
+                              </button>
 
-                          <button
-                            type="button"
-                            onClick={() => void handleArchive(product)}
-                            disabled={isProcessing}
-                            title={t("archive")}
-                            aria-label={t("archive")}
-                            className="flex size-9 items-center justify-center rounded-md border text-muted-foreground transition hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
-                          >
-                            {isProcessing ? (
-                              <Loader2 className="size-4 animate-spin" />
-                            ) : (
-                              <Archive className="size-4" />
-                            )}
-                          </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleArchive(product)}
+                                disabled={isProcessing}
+                                title={t("archive")}
+                                aria-label={t("archive")}
+                                className="flex size-9 items-center justify-center rounded-md border text-muted-foreground transition hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+                              >
+                                {isProcessing ? (
+                                  <Loader2 className="size-4 animate-spin" />
+                                ) : (
+                                  <Archive className="size-4" />
+                                )}
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => void handleRestore(product)}
+                              disabled={isProcessing}
+                              title={t("restore")}
+                              aria-label={t("restore")}
+                              className="flex size-9 items-center justify-center rounded-md border text-muted-foreground transition hover:border-primary/30 hover:bg-primary/10 hover:text-primary disabled:opacity-50"
+                            >
+                              {isProcessing ? (
+                                <Loader2 className="size-4 animate-spin" />
+                              ) : (
+                                <RotateCcw className="size-4" />
+                              )}
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
