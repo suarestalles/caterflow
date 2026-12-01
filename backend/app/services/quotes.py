@@ -16,6 +16,7 @@ from app.models.quote_item import QuoteItem
 from app.models.tenant import Tenant
 from app.repositories import clients as client_repository
 from app.repositories import events as event_repository
+from app.repositories import menus as menu_repository
 from app.repositories import products as product_repository
 from app.repositories import quotes as quote_repository
 
@@ -33,6 +34,10 @@ class QuoteEventNotFoundError(Exception):
 
 
 class QuoteProductNotFoundError(Exception):
+    pass
+
+
+class QuoteMenuNotFoundError(Exception):
     pass
 
 
@@ -124,6 +129,12 @@ def _resolve_items(
     for item in items:
         resolved = item.copy()
         product_id = resolved.get("product_id")
+        menu_id = resolved.get("menu_id")
+
+        if product_id is not None and menu_id is not None:
+            raise InvalidQuoteDataError(
+                "An item cannot reference both a product and a menu."
+            )
 
         if product_id is not None:
             product = product_repository.get_product_by_id(
@@ -142,10 +153,29 @@ def _resolve_items(
             name = resolved.get("name") or product.name
             description = resolved.get("description") or product.description
             unit = resolved.get("unit") or product.unit
-
             unit_price = resolved.get("unit_price")
+
             if unit_price is None:
                 unit_price = product.sale_price
+
+        elif menu_id is not None:
+            menu = menu_repository.get_menu_by_id(
+                db,
+                menu_id=menu_id,
+            )
+
+            if menu is None:
+                raise QuoteMenuNotFoundError("Menu not found.")
+
+            name = resolved.get("name") or menu.name
+            description = (
+                resolved.get("description") or menu.description
+            )
+            unit = resolved.get("unit") or "person"
+            unit_price = resolved.get("unit_price")
+
+            if unit_price is None:
+                unit_price = menu.price_per_person
 
         else:
             name = resolved.get("name")
@@ -155,12 +185,12 @@ def _resolve_items(
 
             if name is None:
                 raise InvalidQuoteDataError(
-                    "Item name is required when no catalog product is selected."
+                    "Item name is required when no catalog item is selected."
                 )
 
             if unit_price is None:
                 raise InvalidQuoteDataError(
-                    "Unit price is required when no catalog product is selected."
+                    "Item unit price is required when no catalog item is selected."
                 )
 
         if not name or not str(name).strip():
@@ -173,6 +203,7 @@ def _resolve_items(
             {
                 **resolved,
                 "product_id": product_id,
+                "menu_id": menu_id,
                 "name": str(name).strip(),
                 "description": description,
                 "unit": getattr(unit, "value", unit),
@@ -213,6 +244,7 @@ def _build_items(items: list[dict[str, Any]]) -> list[QuoteItem]:
     return [
         QuoteItem(
             product_id=item.get("product_id"),
+            menu_id=item.get("menu_id"),
             name=item["name"],
             description=item.get("description"),
             unit=item.get("unit"),

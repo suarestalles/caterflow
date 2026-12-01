@@ -111,6 +111,7 @@ def duplicate_quote(
         items=[
             QuoteItem(
                 product_id=item.product_id,
+                menu_id=item.menu_id,
                 name=item.name,
                 description=item.description,
                 unit=item.unit,

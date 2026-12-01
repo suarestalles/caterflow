@@ -7,12 +7,14 @@ from sqlalchemy.orm import Session
 
 from app.db.tenant_session import TenantSession
 from app.models.client import Client
+from app.models.menu import Menu
 from app.models.product import Product, ProductType
 from app.models.quote import QuoteStatus
 from app.models.tenant import Tenant
 from app.services.quotes import (
     InvalidQuoteDataError,
     QuoteClientNotFoundError,
+    QuoteMenuNotFoundError,
     QuoteNotFoundError,
     QuoteProductNotFoundError,
     create_quote,
@@ -582,5 +584,124 @@ def test_duplicate_quote_preserves_catalog_product_snapshot(db_session):
         assert duplicated.subtotal == original.subtotal
         assert duplicated.total_amount == original.total_amount
 
+    finally:
+        db.close()
+
+
+def test_create_quote_with_menu(db_session):
+    tenant, client = create_tenant_and_client(db_session)
+
+    menu = Menu(
+        tenant_id=tenant.id,
+        name="Corporate Buffet",
+        description="Complete corporate buffet",
+        price_per_person=Decimal("17.00"),
+        is_active=True,
+    )
+    db_session.add(menu)
+    db_session.flush()
+
+    db = create_tenant_session(db_session, tenant.id)
+
+    try:
+        quote = create_quote(
+            db,
+            data=quote_data(
+                client.id,
+                items=[
+                    {
+                        "menu_id": menu.id,
+                        "quantity": "50",
+                        "position": 0,
+                    }
+                ],
+            ),
+        )
+
+        item = quote.items[0]
+
+        assert item.menu_id == menu.id
+        assert item.product_id is None
+        assert item.name == "Corporate Buffet"
+        assert item.description == "Complete corporate buffet"
+        assert item.unit == "person"
+        assert item.quantity == Decimal("50")
+        assert item.unit_price == Decimal("17.00")
+        assert item.total_price == Decimal("850.00")
+        assert quote.subtotal == Decimal("850.00")
+
+    finally:
+        db.close()
+
+
+def test_create_quote_with_menu_uses_negotiated_price(db_session):
+    tenant, client = create_tenant_and_client(db_session)
+
+    menu = Menu(
+        tenant_id=tenant.id,
+        name="Corporate Buffet",
+        price_per_person=Decimal("17.00"),
+        is_active=True,
+    )
+    db_session.add(menu)
+    db_session.flush()
+
+    db = create_tenant_session(db_session, tenant.id)
+
+    try:
+        quote = create_quote(
+            db,
+            data=quote_data(
+                client.id,
+                items=[
+                    {
+                        "menu_id": menu.id,
+                        "quantity": "50",
+                        "unit_price": "15.00",
+                        "position": 0,
+                    }
+                ],
+            ),
+        )
+
+        item = quote.items[0]
+
+        assert item.unit_price == Decimal("15.00")
+        assert item.total_price == Decimal("750.00")
+        assert menu.price_per_person == Decimal("17.00")
+
+    finally:
+        db.close()
+
+
+def test_create_quote_rejects_archived_menu(db_session):
+    tenant, client = create_tenant_and_client(db_session)
+
+    menu = Menu(
+        tenant_id=tenant.id,
+        name="Archived Buffet",
+        price_per_person=Decimal("17.00"),
+        is_active=False,
+    )
+    db_session.add(menu)
+    db_session.flush()
+
+    db = create_tenant_session(db_session, tenant.id)
+
+    try:
+        with pytest.raises(QuoteMenuNotFoundError):
+            create_quote(
+                db,
+                data=quote_data(
+                    client.id,
+                    items=[
+                        {
+                            "menu_id": menu.id,
+                            "quantity": "20",
+                            "position": 0,
+                        }
+                    ],
+                ),
+            )
     finally:
         db.close()

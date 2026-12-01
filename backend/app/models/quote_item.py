@@ -32,6 +32,16 @@ class QuoteItem(Abstract, TenantScoped):
             name="fk_quote_items_tenant_product",
             ondelete="RESTRICT",
         ),
+        ForeignKeyConstraint(
+            ["tenant_id", "menu_id"],
+            ["menus.tenant_id", "menus.id"],
+            name="fk_quote_items_tenant_menu",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint(
+            "product_id IS NULL OR menu_id IS NULL",
+            name="ck_quote_items_single_catalog_source",
+        ),
         CheckConstraint(
             "quantity > 0",
             name="quote_item_quantity_positive",
@@ -48,6 +58,7 @@ class QuoteItem(Abstract, TenantScoped):
 
     quote_id: Mapped[UUID] = mapped_column(nullable=False)
     product_id: Mapped[UUID | None] = mapped_column(nullable=True)
+    menu_id: Mapped[UUID | None] = mapped_column(nullable=True)
 
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -92,6 +103,17 @@ class QuoteItem(Abstract, TenantScoped):
             ")"
         ),
         foreign_keys="QuoteItem.product_id",
+    )
+
+    menu = relationship(
+        "Menu",
+        primaryjoin=(
+            "and_("
+            "foreign(QuoteItem.menu_id) == Menu.id, "
+            "QuoteItem.tenant_id == Menu.tenant_id"
+            ")"
+        ),
+        foreign_keys="QuoteItem.menu_id",
     )
 
 

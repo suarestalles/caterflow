@@ -17,6 +17,7 @@ from app.models.quote import QuoteStatus
 
 class QuoteItemCreate(BaseModel):
     product_id: UUID | None = None
+    menu_id: UUID | None = None
 
     name: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = None
@@ -50,15 +51,20 @@ class QuoteItemCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_item_source(self):
-        if self.product_id is None:
+        if self.product_id is not None and self.menu_id is not None:
+            raise ValueError(
+                "An item cannot reference both a product and a menu."
+            )
+
+        if self.product_id is None and self.menu_id is None:
             if self.name is None:
                 raise ValueError(
-                    "Item name is required when no catalog product is selected."
+                    "Item name is required when no catalog item is selected."
                 )
 
             if self.unit_price is None:
                 raise ValueError(
-                    "Unit price is required when no catalog product is selected."
+                    "Unit price is required when no catalog item is selected."
                 )
 
         return self
@@ -71,6 +77,7 @@ class QuoteItemResponse(BaseModel):
     tenant_id: UUID
     quote_id: UUID
     product_id: UUID | None
+    menu_id: UUID | None
     name: str
     description: str | None
     unit: ProductUnit | None
