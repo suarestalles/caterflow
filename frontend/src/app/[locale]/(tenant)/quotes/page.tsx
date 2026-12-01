@@ -4,7 +4,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Ban,
-  CalendarDays,
   CalendarX,
   CheckCircle,
   Copy,
@@ -22,6 +21,7 @@ import { useTranslations } from "next-intl";
 
 import { AppShell } from "@/components/layout/app-shell";
 import { QuoteFormModal } from "@/components/quotes/quote-form-modal";
+import { QuoteAcceptModal } from "@/components/quotes/quote-accept-modal";
 import { apiRequest, ApiError } from "@/lib/api/client";
 
 type QuoteStatus =
@@ -35,6 +35,7 @@ type QuoteStatus =
 type Quote = {
   id: string;
   client_id: string;
+  event_id: string;
   quote_number: string;
   title: string;
   description: string | null;
@@ -103,6 +104,8 @@ export default function QuotesPage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [selectedQuote, setSelectedQuote] = useState<Quote | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+
+  const [quoteToAccept, setQuoteToAccept] = useState<Quote | null>(null);
 
   const loadQuotes = useCallback(async () => {
     setIsLoading(true);
@@ -226,6 +229,13 @@ export default function QuotesPage() {
     } finally {
       setProcessingId(null);
     }
+  }
+
+  function handleAccepted(event: { id: string; name: string }) {
+    setQuoteToAccept(null);
+    setSuccess(t("acceptSuccess", { name: event.name }));
+    setError("");
+    setReloadKey((current) => current + 1);
   }
 
   async function handleStatusChange(
@@ -461,36 +471,6 @@ export default function QuotesPage() {
 
                       <td className="px-3 py-4">
                         <div className="flex justify-end gap-2">
-                          {quote.status === "draft" && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => handleEdit(quote)}
-                                disabled={isProcessing}
-                                title={t("edit")}
-                                aria-label={t("edit")}
-                                className="flex size-9 items-center justify-center rounded-md border text-muted-foreground transition hover:bg-muted disabled:opacity-50"
-                              >
-                                <Pencil className="size-4" />
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => void handleSend(quote)}
-                                disabled={isProcessing}
-                                title={t("send")}
-                                aria-label={t("send")}
-                                className="flex size-9 items-center justify-center rounded-md border text-muted-foreground transition hover:border-primary/30 hover:bg-primary/10 hover:text-primary disabled:opacity-50"
-                              >
-                                {isProcessing ? (
-                                  <Loader2 className="size-4 animate-spin" />
-                                ) : (
-                                  <Send className="size-4" />
-                                )}
-                              </button>
-                            </>
-                          )}
-
                           <button
                             type="button"
                             onClick={() => void handleDuplicate(quote)}
@@ -507,24 +487,18 @@ export default function QuotesPage() {
                           </button>
 
                           {quote.status === "draft" && (
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteQuote(quote.id)}
-                              disabled={isProcessing}
-                              title={t("delete")}
-                              aria-label={t("delete")}
-                              className="flex size-9 items-center justify-center rounded-md border text-muted-foreground transition hover:bg-muted disabled:opacity-50"
-                            >
-                              {isProcessing ? (
-                                <Loader2 className="size-4 animate-spin" />
-                              ) : (
-                                <Trash className="size-4" />
-                              )}
-                            </button>
-                          )}
-
-                          {quote.status === "draft" && (
                             <>
+                            <button
+                                type="button"
+                                onClick={() => handleEdit(quote)}
+                                disabled={isProcessing}
+                                title={t("edit")}
+                                aria-label={t("edit")}
+                                className="flex size-9 items-center justify-center rounded-md border text-muted-foreground transition hover:bg-muted disabled:opacity-50"
+                              >
+                                <Pencil className="size-4" />
+                              </button>
+                              
                               <button
                                 type="button"
                                 onClick={() => void handleSend(quote)}
@@ -557,7 +531,11 @@ export default function QuotesPage() {
                             <>
                               <button
                                 type="button"
-                                // onClick={() => openAcceptModal(quote)}
+                                onClick={() => {
+                                  setQuoteToAccept(quote);
+                                  setError("");
+                                  setSuccess("");
+                                }}
                                 disabled={isProcessing}
                                 title={t("status.accepted")}
                                 aria-label={t("status.accepted")}
@@ -599,18 +577,6 @@ export default function QuotesPage() {
                                 <Ban className="size-4" />
                               </button>
                             </>
-                          )}
-
-                          {quote.status === "accepted" /*&& quote.event_id*/ && (
-                            <button
-                              type="button"
-                              // onClick={() => router.push(`/events/${quote.event_id}`)}
-                              title={t("openEvent")}
-                              aria-label={t("openEvent")}
-                              className="flex size-9 items-center justify-center rounded-md border text-green-700 transition hover:bg-green-50"
-                            >
-                              <CalendarDays className="size-4" />
-                            </button>
                           )}
                         </div>
                       </td>
@@ -656,6 +622,16 @@ export default function QuotesPage() {
           quote={selectedQuote}
           onClose={handleCloseForm}
           onSuccess={handleSaved}
+        />
+      )}
+
+      {quoteToAccept && (
+        <QuoteAcceptModal
+          quoteId={quoteToAccept.id}
+          quoteNumber={quoteToAccept.quote_number}
+          quoteTitle={quoteToAccept.title}
+          onClose={() => setQuoteToAccept(null)}
+          onSuccess={handleAccepted}
         />
       )}
     </AppShell>

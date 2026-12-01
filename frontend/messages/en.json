@@ -608,6 +608,25 @@
     "deleteError": "Could not delete the quote.",
     "changeStatus": "Change status",
     "statusUpdated": "Quote status updated successfully.",
-    "statusUpdateError": "Could not update the quote status."
+    "statusUpdateError": "Could not update the quote status.",
+    "acceptTitle": "Accept quote and create event",
+    "acceptDescription": "Enter the information needed to create an event from this quote.",
+    "acceptEventInformation": "Event information",
+    "acceptStartsAt": "Start date and time",
+    "acceptEndsAt": "End date and time",
+    "acceptGuestCount": "Number of guests",
+    "acceptAddressInformation": "Event address",
+    "acceptRequiredFields": "Please complete all required fields.",
+    "acceptInvalidDateRange": "The end date must be after the start date.",
+    "acceptInvalidGuestCount": "Enter a valid number of guests.",
+    "acceptSaving": "Creating event...",
+    "acceptConfirm": "Accept and create event",
+    "acceptSuccess": "Quote accepted and event {name} created successfully.",
+    "acceptError": "Could not accept the quote and create the event.",
+    "addressLine": "Street address",
+    "addressLine2": "Address line 2",
+    "postalCode": "Postal code",
+    "city": "City",
+    "province": "Province"
   }
 }

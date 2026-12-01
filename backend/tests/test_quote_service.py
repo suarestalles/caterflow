@@ -15,6 +15,7 @@ from app.models.quote import QuoteStatus
 from app.models.tenant import Tenant
 from app.services.quotes import (
     InvalidQuoteDataError,
+    InvalidQuoteStatusTransitionError,
     QuoteClientNotFoundError,
     QuoteMenuNotFoundError,
     QuoteNotFoundError,
@@ -25,6 +26,7 @@ from app.services.quotes import (
     get_quote,
     send_quote,
     update_quote,
+    update_quote_status,
 )
 
 
@@ -858,6 +860,36 @@ def test_accept_quote_rejects_already_converted_quote(db_session):
 
         assert updated_quote.event_id == event.id
         assert updated_quote.status == QuoteStatus.ACCEPTED
+
+    finally:
+        db.close()
+
+
+def test_update_quote_status_cannot_accept_without_creating_event(
+    db_session,
+):
+    tenant, client = create_tenant_and_client(db_session)
+    db = create_tenant_session(db_session, tenant.id)
+
+    try:
+        quote = create_quote(
+            db,
+            data=quote_data(client.id),
+        )
+
+        send_quote(db, quote_id=quote.id)
+
+        with pytest.raises(InvalidQuoteStatusTransitionError):
+            update_quote_status(
+                db,
+                quote_id=quote.id,
+                new_status=QuoteStatus.ACCEPTED,
+            )
+
+        updated_quote = get_quote(db, quote_id=quote.id)
+
+        assert updated_quote.status == QuoteStatus.SENT
+        assert updated_quote.event_id is None
 
     finally:
         db.close()

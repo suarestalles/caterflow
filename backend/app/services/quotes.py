@@ -62,7 +62,6 @@ ALLOWED_STATUS_TRANSITIONS = {
         QuoteStatus.CANCELLED,
     },
     QuoteStatus.SENT: {
-        QuoteStatus.ACCEPTED,
         QuoteStatus.REJECTED,
         QuoteStatus.EXPIRED,
         QuoteStatus.CANCELLED,

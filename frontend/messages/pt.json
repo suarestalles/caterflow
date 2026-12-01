@@ -608,6 +608,25 @@
     "deleteError": "Não foi possível excluir o orçamento.",
     "changeStatus": "Alterar status",
     "statusUpdated": "Status do orçamento atualizado com sucesso.",
-    "statusUpdateError": "Não foi possível atualizar o status do orçamento."
+    "statusUpdateError": "Não foi possível atualizar o status do orçamento.",
+    "acceptTitle": "Aceitar orçamento e criar evento",
+    "acceptDescription": "Informe os dados necessários para criar o evento a partir deste orçamento.",
+    "acceptEventInformation": "Informações do evento",
+    "acceptStartsAt": "Data e horário de início",
+    "acceptEndsAt": "Data e horário de término",
+    "acceptGuestCount": "Quantidade de convidados",
+    "acceptAddressInformation": "Endereço do evento",
+    "acceptRequiredFields": "Preencha todos os campos obrigatórios.",
+    "acceptInvalidDateRange": "A data de término deve ser posterior à data de início.",
+    "acceptInvalidGuestCount": "Informe uma quantidade válida de convidados.",
+    "acceptSaving": "Criando evento...",
+    "acceptConfirm": "Aceitar e criar evento",
+    "acceptSuccess": "Orçamento aceito e evento {name} criado com sucesso.",
+    "acceptError": "Não foi possível aceitar o orçamento e criar o evento.",
+    "addressLine": "Endereço",
+    "addressLine2": "Complemento",
+    "postalCode": "Código postal",
+    "city": "Cidade",
+    "province": "Província"
   }
 }

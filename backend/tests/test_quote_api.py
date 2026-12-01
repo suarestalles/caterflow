@@ -1153,3 +1153,28 @@ def test_accept_quote_without_permission_returns_403(
         assert response.status_code == 403
     finally:
         app.dependency_overrides.clear()
+
+
+def test_update_quote_status_cannot_accept_without_creating_event(
+    db_session,
+    api_client,
+):
+    client, tenant, _ = api_client
+    quote_client = create_client_for_tenant(db_session, tenant)
+
+    with client:
+        quote_id = create_sent_quote(client, quote_client.id)
+
+        response = client.patch(
+            f"/api/v1/quotes/{quote_id}/status",
+            json={"status": "accepted"},
+        )
+
+        quote_response = client.get(
+            f"/api/v1/quotes/{quote_id}",
+        )
+
+    assert response.status_code == 409
+    assert quote_response.status_code == 200
+    assert quote_response.json()["status"] == "sent"
+    assert quote_response.json()["event_id"] is None

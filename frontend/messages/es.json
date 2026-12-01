@@ -608,6 +608,25 @@
     "deleteError": "No se pudo eliminar el presupuesto.",
     "changeStatus": "Cambiar estado",
     "statusUpdated": "Estado del presupuesto actualizado correctamente.",
-    "statusUpdateError": "No se pudo actualizar el estado del presupuesto."
+    "statusUpdateError": "No se pudo actualizar el estado del presupuesto.",
+    "acceptTitle": "Aceptar presupuesto y crear evento",
+    "acceptDescription": "Introduce los datos necesarios para crear el evento a partir de este presupuesto.",
+    "acceptEventInformation": "Información del evento",
+    "acceptStartsAt": "Fecha y hora de inicio",
+    "acceptEndsAt": "Fecha y hora de finalización",
+    "acceptGuestCount": "Número de invitados",
+    "acceptAddressInformation": "Dirección del evento",
+    "acceptRequiredFields": "Completa todos los campos obligatorios.",
+    "acceptInvalidDateRange": "La fecha de finalización debe ser posterior a la fecha de inicio.",
+    "acceptInvalidGuestCount": "Introduce un número válido de invitados.",
+    "acceptSaving": "Creando evento...",
+    "acceptConfirm": "Aceptar y crear evento",
+    "acceptSuccess": "Presupuesto aceptado y evento {name} creado correctamente.",
+    "acceptError": "No se pudo aceptar el presupuesto y crear el evento.",
+    "addressLine": "Dirección",
+    "addressLine2": "Complemento",
+    "postalCode": "Código postal",
+    "city": "Ciudad",
+    "province": "Provincia"
   }
 }
