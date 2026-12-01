@@ -52,6 +52,7 @@ class PermissionCode(StrEnum):
     STAFF_UPDATE = "staff.update"
     STAFF_ARCHIVE = "staff.archive"
     STAFF_ASSIGN = "staff.assign"
+    STAFF_RESTORE = "staff.restore"
 
     # Finance
     FINANCE_READ = "finance.read"
@@ -265,6 +266,11 @@ PERMISSION_CATALOG: tuple[PermissionDefinition, ...] = (
         PermissionCode.STAFF_ASSIGN,
         "staff",
         "Assign staff members to events.",
+    ),
+    PermissionDefinition(
+        PermissionCode.STAFF_RESTORE,
+        "staff",
+        "Restore archived staff records.",
     ),
     # Finance
     PermissionDefinition(

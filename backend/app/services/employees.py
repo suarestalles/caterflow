@@ -16,18 +16,26 @@ class InvalidEmployeeDataError(Exception):
     pass
 
 
+class EmployeeAlreadyActiveError(Exception):
+    pass
+
+
 def list_employees(
     db: Session,
     *,
     offset: int = 0,
     limit: int = 20,
     search: str | None = None,
+    status: str = "active",
+    employment_type: str = "all",
 ) -> tuple[list[Employee], int]:
     return employee_repository.list_employees(
         db,
         offset=offset,
         limit=limit,
         search=search,
+        status=status,
+        employment_type=employment_type,
     )
 
 
@@ -138,6 +146,39 @@ def archive_employee(
         )
 
         db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+
+def restore_employee(
+    db: Session,
+    *,
+    employee_id: UUID,
+) -> Employee:
+    try:
+        employee = employee_repository.get_employee_by_id(
+            db,
+            employee_id,
+        )
+
+        if employee is None:
+            raise EmployeeNotFoundError("Employee not found.")
+
+        if employee.archived_at is None:
+            raise EmployeeAlreadyActiveError(
+                "Employee is already active."
+            )
+
+        employee = employee_repository.restore_employee(
+            db,
+            employee=employee,
+        )
+
+        db.commit()
+        db.refresh(employee)
+
+        return employee
     except Exception:
         db.rollback()
         raise

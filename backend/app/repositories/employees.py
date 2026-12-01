@@ -15,14 +15,27 @@ def get_employee_by_id(
     return db.scalar(statement)
 
 
+
 def list_employees(
     db: Session,
     *,
     offset: int = 0,
     limit: int = 20,
     search: str | None = None,
+    status: str = "active",
+    employment_type: str = "all",
 ) -> tuple[list[Employee], int]:
-    statement = select(Employee).where(Employee.archived_at.is_(None))
+    statement = select(Employee)
+
+    if status == "active":
+        statement = statement.where(Employee.archived_at.is_(None))
+    elif status == "inactive":
+        statement = statement.where(Employee.archived_at.is_not(None))
+
+    if employment_type != "all":
+        statement = statement.where(
+            Employee.employment_type == employment_type
+        )
 
     if search:
         search_term = f"%{search.strip()}%"
@@ -89,6 +102,19 @@ def archive_employee(
     archived_at,
 ) -> Employee:
     employee.archived_at = archived_at
+
+    db.flush()
+    db.refresh(employee)
+
+    return employee
+
+
+def restore_employee(
+    db: Session,
+    *,
+    employee: Employee,
+) -> Employee:
+    employee.archived_at = None
 
     db.flush()
     db.refresh(employee)

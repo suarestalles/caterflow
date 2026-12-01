@@ -13,12 +13,14 @@ from app.schemas.employee import (
     EmployeeUpdate,
 )
 from app.services.employees import (
+    EmployeeAlreadyActiveError,
     EmployeeNotFoundError,
     InvalidEmployeeDataError,
     archive_employee,
     create_employee,
     get_employee,
     list_employees,
+    restore_employee,
     update_employee,
 )
 
@@ -52,10 +54,20 @@ def create_employee_endpoint(
     response_model=EmployeeListResponse,
     dependencies=[Depends(require_permission(PermissionCode.STAFF_READ))],
 )
+
 def list_employees_endpoint(
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=100),
     search: str | None = Query(default=None, max_length=200),
+    status_filter: str = Query(
+        default="active",
+        alias="status",
+        pattern="^(active|inactive|all)$",
+    ),
+    employment_type: str = Query(
+        default="all",
+        pattern="^(employee|freelancer|all)$",
+    ),
     db: TenantSession = Depends(get_current_tenant_db),
 ) -> EmployeeListResponse:
     employees, total = list_employees(
@@ -63,6 +75,8 @@ def list_employees_endpoint(
         offset=offset,
         limit=limit,
         search=search,
+        status=status_filter,
+        employment_type=employment_type,
     )
 
     return EmployeeListResponse(
@@ -143,3 +157,29 @@ def archive_employee_endpoint(
         ) from None
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/{employee_id}/restore",
+    response_model=EmployeeResponse,
+    dependencies=[Depends(require_permission(PermissionCode.STAFF_RESTORE))],
+)
+def restore_employee_endpoint(
+    employee_id: UUID,
+    db: TenantSession = Depends(get_current_tenant_db),
+) -> EmployeeResponse:
+    try:
+        return restore_employee(
+            db,
+            employee_id=employee_id,
+        )
+    except EmployeeNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    except EmployeeAlreadyActiveError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc

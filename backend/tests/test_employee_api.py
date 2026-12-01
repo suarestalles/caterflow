@@ -1,4 +1,5 @@
 
+from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
@@ -155,6 +156,7 @@ def api_client(db_session):
             PermissionCode.STAFF_CREATE,
             PermissionCode.STAFF_UPDATE,
             PermissionCode.STAFF_ARCHIVE,
+            PermissionCode.STAFF_RESTORE,
         ],
     )
 
@@ -387,3 +389,89 @@ def test_employee_from_another_tenant_returns_404(
 
     assert response.status_code == 404
     assert employee.tenant_id != tenant.id
+
+
+def test_restore_employee_returns_200(
+    db_session,
+    api_client,
+):
+    client, tenant, _ = api_client
+
+    employee = Employee(
+        tenant_id=tenant.id,
+        name="Archived Employee",
+        employment_type="employee",
+        archived_at=__import__("datetime").datetime.now(
+            __import__("datetime").UTC
+        ),
+    )
+    db_session.add(employee)
+    db_session.flush()
+
+    with client:
+        response = client.post(
+            f"/api/v1/employees/{employee.id}/restore"
+        )
+
+    assert response.status_code == 200
+    assert response.json()["archived_at"] is None
+
+
+def test_restore_already_active_employee_returns_409(
+    db_session,
+    api_client,
+):
+    client, tenant, _ = api_client
+
+    employee = Employee(
+        tenant_id=tenant.id,
+        name="Active Employee",
+        employment_type="employee",
+    )
+    db_session.add(employee)
+    db_session.flush()
+
+    with client:
+        response = client.post(
+            f"/api/v1/employees/{employee.id}/restore"
+        )
+
+    assert response.status_code == 409
+
+
+def test_restore_nonexistent_employee_returns_404(api_client):
+    client, _, _ = api_client
+
+    with client:
+        response = client.post(
+            f"/api/v1/employees/{uuid4()}/restore"
+        )
+
+    assert response.status_code == 404
+
+
+def test_restore_employee_from_another_tenant_returns_404(
+    db_session,
+    api_client,
+):
+    client, _, _ = api_client
+
+    other_tenant = create_tenant(
+        db_session,
+        name="Another Workforce Tenant",
+    )
+    employee = Employee(
+        tenant_id=other_tenant.id,
+        name="Other Employee",
+        employment_type="employee",
+        archived_at=datetime.now(UTC),
+    )
+    db_session.add(employee)
+    db_session.flush()
+
+    with client:
+        response = client.post(
+            f"/api/v1/employees/{employee.id}/restore"
+        )
+
+    assert response.status_code == 404

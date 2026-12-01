@@ -2,6 +2,7 @@
 "use client";
 
 import {
+  BriefcaseBusiness,
   CalendarDays,
   ClipboardList,
   LayoutDashboard,
@@ -19,6 +20,7 @@ const navigation = [
   { label: "events", href: "/events" as const, icon: CalendarDays },
   { label: "quotes", href: "/quotes" as const, icon: ClipboardList },
   { label: "clients", href: "/clients" as const, icon: Users },
+  { label: "employees", href: "/employees" as const, icon: BriefcaseBusiness },
   { label: "products", href: "/products" as const, icon: Package },
   { label: "menus", href: "/menus" as const, icon: Utensils },
   { label: "finances", href: "/finances" as const, icon: Wallet },
