@@ -11,6 +11,7 @@ from app.api.v1.endpoints import (
     expense_payments,
     financial_audit_logs,
     health,
+    menus,
     quotes,
     payments,
     platform_memberships,
@@ -33,6 +34,7 @@ api_router.include_router(expenses.router, prefix="/expenses")
 api_router.include_router(expense_payments.router, prefix="/expense-payments")
 api_router.include_router(financial_audit_logs.router, prefix="/financial-audit-logs")
 api_router.include_router(health.router, prefix="/health")
+api_router.include_router(menus.router, prefix="/menus")
 api_router.include_router(quotes.router, prefix="/quotes")
 api_router.include_router(payments.router, prefix="/payments")
 api_router.include_router(platform_memberships.router, prefix="/platform-memberships")

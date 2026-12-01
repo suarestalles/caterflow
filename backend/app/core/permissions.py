@@ -45,6 +45,7 @@ class PermissionCode(StrEnum):
     MENUS_CREATE = "menus.create"
     MENUS_UPDATE = "menus.update"
     MENUS_ARCHIVE = "menus.archive"
+    MENUS_RESTORE = "menus.restore"
 
     # Staff
     STAFF_READ = "staff.read"
@@ -240,6 +241,11 @@ PERMISSION_CATALOG: tuple[PermissionDefinition, ...] = (
         PermissionCode.MENUS_ARCHIVE,
         "menus",
         "Archive menus.",
+    ),
+    PermissionDefinition(
+        PermissionCode.MENUS_RESTORE,
+        "menus",
+        "Restore archived menus.",
     ),
     # Staff
     PermissionDefinition(

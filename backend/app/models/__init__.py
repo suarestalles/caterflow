@@ -14,6 +14,8 @@ from app.models.expense_payment import ExpensePayment
 from app.models.financial_audit_log import FinancialAuditLog
 from app.models.membership import Membership
 from app.models.membership_role import MembershipRole
+from app.models.menu import Menu
+from app.models.menu_item import MenuItem
 from app.models.payment import Payment, PaymentMethod
 from app.models.payment_installment import (
     InstallmentStatus,
@@ -54,6 +56,8 @@ __all__ = [
     "InstallmentType",
     "Membership",
     "MembershipRole",
+    "Menu",
+    "MenuItem",
     "Payment",
     "PaymentInstallment",
     "PaymentMethod",

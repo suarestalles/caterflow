@@ -144,3 +144,15 @@ class Product(Abstract, TenantScoped):
         ),
         foreign_keys="QuoteItem.product_id",
     )
+
+    menu_items = relationship(
+        "MenuItem",
+        back_populates="product",
+        primaryjoin=(
+            "and_("
+            "foreign(MenuItem.product_id) == Product.id, "
+            "MenuItem.tenant_id == Product.tenant_id"
+            ")"
+        ),
+        foreign_keys="MenuItem.product_id",
+    )
