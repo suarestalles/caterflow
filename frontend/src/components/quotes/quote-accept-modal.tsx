@@ -44,6 +44,69 @@ type FormData = {
   province: string;
 };
 
+
+const APP_TIMEZONE = "Europe/Madrid";
+
+function localDateTimeToISOString(
+  value: string,
+  timeZone: string = APP_TIMEZONE,
+): string {
+  const match = value.match(
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/,
+  );
+
+  if (!match) {
+    throw new Error("Invalid date and time.");
+  }
+
+  const [, year, month, day, hour, minute] = match;
+  const desiredUtc = Date.UTC(
+    Number(year),
+    Number(month) - 1,
+    Number(day),
+    Number(hour),
+    Number(minute),
+  );
+
+  const formatter = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
+
+  let timestamp = desiredUtc;
+
+  for (let i = 0; i < 3; i++) {
+    const parts = formatter.formatToParts(new Date(timestamp));
+    const values = Object.fromEntries(
+      parts.map((part) => [part.type, part.value]),
+    );
+
+    const representedUtc = Date.UTC(
+      Number(values.year),
+      Number(values.month) - 1,
+      Number(values.day),
+      Number(values.hour),
+      Number(values.minute),
+      Number(values.second),
+    );
+
+    const difference = desiredUtc - representedUtc;
+
+    if (difference === 0) break;
+
+    timestamp += difference;
+  }
+
+  return new Date(timestamp).toISOString();
+}
+
+
 const INITIAL_FORM: FormData = {
   startDate: "",
   endDate: "",
@@ -102,8 +165,8 @@ export function QuoteAcceptModal({
       return;
     }
 
-    const startsAt = new Date(form.startDate);
-    const endsAt = new Date(form.endDate);
+    const startsAt = new Date(localDateTimeToISOString(form.startDate));
+    const endsAt = new Date(localDateTimeToISOString(form.endDate));
     const guestCount = Number(form.guestCount);
 
     if (

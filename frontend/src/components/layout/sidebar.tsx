@@ -35,7 +35,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
   const pathname = usePathname();
 
   return (
-    <aside className="flex min-h-screen w-64 shrink-0 flex-col border-r border-border bg-white">
+    <aside className="flex h-full w-64 flex-col border-r border-border bg-white">
       <div className="flex h-20 items-center gap-3 border-b border-border px-6">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
           <Utensils size={22} />

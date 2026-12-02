@@ -426,6 +426,22 @@ def test_financial_summary_calculates_revenue_labor_and_expenses(
     assert Decimal(body["realized_operating_result"]) == Decimal("1190.00")
     assert Decimal(body["estimated_operating_result"]) == Decimal("1115.00")
 
+    assert len(body["additional_adjustments"]) == 1
+    assert body["additional_adjustments"][0]["reason"] == (
+        "Additional service requested by the client."
+    )
+    assert Decimal(
+        body["additional_adjustments"][0]["amount"]
+    ) == Decimal("100.00")
+
+    assert len(body["discount_adjustments"]) == 1
+    assert body["discount_adjustments"][0]["reason"] == (
+        "Commercial discount."
+    )
+    assert Decimal(
+        body["discount_adjustments"][0]["amount"]
+    ) == Decimal("50.00")
+
 
 def test_financial_summary_works_without_staff_assignments(
     db_session,

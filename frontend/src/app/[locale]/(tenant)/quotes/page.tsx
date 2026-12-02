@@ -7,6 +7,7 @@ import {
   CalendarX,
   CheckCircle,
   Copy,
+  Eye,
   FileText,
   Loader2,
   Pencil,
@@ -18,6 +19,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 
 import { AppShell } from "@/components/layout/app-shell";
 import { QuoteFormModal } from "@/components/quotes/quote-form-modal";
@@ -471,6 +473,15 @@ export default function QuotesPage() {
 
                       <td className="px-3 py-4">
                         <div className="flex justify-end gap-2">
+                          <Link
+                            href={`/quotes/${quote.id}`}
+                            title={t("viewDetails")}
+                            aria-label={t("viewDetails")}
+                            className="flex size-9 items-center justify-center rounded-md border text-muted-foreground transition hover:bg-muted"
+                          >
+                            <Eye className="size-4" />
+                          </Link>
+                          
                           <button
                             type="button"
                             onClick={() => void handleDuplicate(quote)}

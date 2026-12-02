@@ -60,29 +60,33 @@ def get_event_financial_summary(
 
     adjustments = list(
         db.scalars(
-            select(EventFinancialAdjustment).where(
-                EventFinancialAdjustment.event_id == event_id,
-            )
+            select(EventFinancialAdjustment)
+            .where(EventFinancialAdjustment.event_id == event_id)
+            .order_by(EventFinancialAdjustment.created_at.asc())
         ).all()
     )
 
+    additional_adjustments = [
+        adjustment
+        for adjustment in adjustments
+        if adjustment.adjustment_type
+        == FinancialAdjustmentType.ADDITIONAL.value
+    ]
+
+    discount_adjustments = [
+        adjustment
+        for adjustment in adjustments
+        if adjustment.adjustment_type
+        == FinancialAdjustmentType.DISCOUNT.value
+    ]
+
     additional_revenue = sum(
-        (
-            adjustment.amount
-            for adjustment in adjustments
-            if adjustment.adjustment_type
-            == FinancialAdjustmentType.ADDITIONAL.value
-        ),
+        (adjustment.amount for adjustment in additional_adjustments),
         ZERO,
     )
 
     discount_amount = sum(
-        (
-            adjustment.amount
-            for adjustment in adjustments
-            if adjustment.adjustment_type
-            == FinancialAdjustmentType.DISCOUNT.value
-        ),
+        (adjustment.amount for adjustment in discount_adjustments),
         ZERO,
     )
 
@@ -144,6 +148,8 @@ def get_event_financial_summary(
         additional_revenue=additional_revenue,
         discount_amount=discount_amount,
         final_revenue=final_revenue,
+        additional_adjustments=additional_adjustments,
+        discount_adjustments=discount_adjustments,
         realized_labor_cost=realized_labor_cost,
         estimated_labor_cost=estimated_labor_cost,
         operational_expenses=operational_expenses,
