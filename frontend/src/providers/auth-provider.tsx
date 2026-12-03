@@ -20,6 +20,7 @@ export type AuthSession = {
     id: string;
     full_name: string;
     email: string;
+    must_change_password?: boolean;
   };
   tenant?: TenantInfo;
   available_tenants?: TenantInfo[];

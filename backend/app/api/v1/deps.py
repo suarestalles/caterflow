@@ -139,6 +139,12 @@ def get_current_tenant_db(
 ) -> Generator[TenantSession, None, None]:
     """Provide a database session scoped to the authenticated tenant."""
 
+    if auth.user.must_change_password:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You must change your password before accessing the platform.",
+        )
+
     yield from get_tenant_db(auth.tenant_id)
 
 

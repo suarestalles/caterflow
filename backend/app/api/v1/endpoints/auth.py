@@ -8,10 +8,12 @@ from app.api.v1.deps import (
     get_auth_context,
     get_current_platform_admin,
 )
+from app.core.security import hash_password, verify_password
 from app.db.session import get_db
 from app.models.tenant import Tenant
 from app.repositories import auth as auth_repository
 from app.schemas.auth import (
+    ChangePasswordRequest,
     LoginRequest,
     PlatformLoginRequest,
     PlatformSessionResponse,
@@ -278,6 +280,7 @@ def get_tenant_session(
             id=auth.user.id,
             full_name=auth.user.full_name,
             email=auth.user.email,
+            must_change_password=auth.user.must_change_password
         ),
         tenant=TenantSessionInfo(
             id=tenant.id,
@@ -304,3 +307,30 @@ def get_platform_session(
             email=auth.user.email,
         ),
     )
+
+
+@router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(
+    payload: ChangePasswordRequest,
+    auth: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+) -> Response:
+    if not verify_password(payload.current_password, auth.user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect.",
+        )
+
+    if payload.current_password == payload.new_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="The new password must be different from the current password.",
+        )
+
+    auth.user.password_hash = hash_password(payload.new_password)
+    auth.user.must_change_password = False
+
+    db.add(auth.user)
+    db.commit()
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

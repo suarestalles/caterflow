@@ -26,6 +26,7 @@ const navigation = [
   { label: "quotes", href: "/quotes" as const, icon: ClipboardList },
   { label: "clients", href: "/clients" as const, icon: Users },
   { label: "employees", href: "/employees" as const, icon: BriefcaseBusiness },
+  { label: "users", href: "/users" as const, icon: Users },
   { label: "products", href: "/products" as const, icon: Package },
   { label: "menus", href: "/menus" as const, icon: Utensils },
 ];

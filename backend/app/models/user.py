@@ -37,6 +37,13 @@ class User(Abstract):
         default=True,
     )
 
+    must_change_password: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default="false",
+    )
+
     memberships = relationship(
         "Membership",
         back_populates="user",

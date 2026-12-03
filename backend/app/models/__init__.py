@@ -33,6 +33,7 @@ from app.models.quote_item import QuoteItem
 from app.models.refresh_token import RefreshToken
 from app.models.role import Role
 from app.models.role_permission import RolePermission
+from app.models.security_audit_log import SecurityAuditAction, SecurityAuditLog
 from app.models.tenant import Tenant
 from app.models.tenant_selection_token import TenantSelectionToken
 from app.models.tenant_scoped import TenantScoped
@@ -75,6 +76,8 @@ __all__ = [
     "RefreshToken",
     "Role",
     "RolePermission",
+    "SecurityAuditAction",
+    "SecurityAuditLog",
     "Tenant",
     "TenantSelectionToken",
     "TenantScoped",
