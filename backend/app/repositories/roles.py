@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.db.tenant_session import TenantSession
 from app.models.membership import Membership
@@ -8,6 +8,10 @@ from app.models.membership_role import MembershipRole
 from app.models.permission import Permission
 from app.models.role import Role
 from app.models.role_permission import RolePermission
+
+
+def list_roles(db: TenantSession) -> list[Role]:
+    return db.scalars(select(Role).where(Role.tenant_id == db.tenant_id).order_by(Role.name)).all()
 
 
 def get_role(
@@ -22,10 +26,27 @@ def get_role(
     )
 
 
-def get_actor_role(
+def get_role_by_name(
+    db: TenantSession,
+    name: str,
+    *,
+    exclude_role_id: UUID | None = None,
+) -> Role | None:
+    statement = select(Role).where(
+        Role.tenant_id == db.tenant_id,
+        func.lower(Role.name) == name.strip().lower(),
+    )
+
+    if exclude_role_id is not None:
+        statement = statement.where(Role.id != exclude_role_id)
+
+    return db.scalar(statement)
+
+
+def get_actor_roles(
     db: TenantSession,
     user_id: UUID,
-) -> Role | None:
+) -> list[Role]:
     statement = (
         select(Role)
         .join(
@@ -42,9 +63,45 @@ def get_actor_role(
             Membership.tenant_id == db.tenant_id,
             Role.tenant_id == db.tenant_id,
         )
+        .order_by(Role.name)
     )
 
-    return db.scalars(statement).first()
+    return db.scalars(statement).all()
+
+
+def count_role_memberships(
+    db: TenantSession,
+    role_id: UUID,
+) -> int:
+    statement = (
+        select(func.count())
+        .select_from(MembershipRole)
+        .where(
+            MembershipRole.role_id == role_id,
+            MembershipRole.tenant_id == db.tenant_id,
+        )
+    )
+
+    return db.scalar(statement) or 0
+
+
+def create_role(
+    db: TenantSession,
+    *,
+    name: str,
+    description: str | None,
+) -> Role:
+    role = Role(
+        tenant_id=db.tenant_id,
+        name=name,
+        description=description,
+        is_system=False,
+    )
+
+    db.add(role)
+    db.flush()
+
+    return role
 
 
 def list_permissions(

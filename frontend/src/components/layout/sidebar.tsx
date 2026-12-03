@@ -12,6 +12,7 @@ import {
   Package,
   Receipt,
   Settings,
+  ShieldCheck,
   Users,
   Utensils,
   Wallet,
@@ -27,6 +28,7 @@ const navigation = [
   { label: "clients", href: "/clients" as const, icon: Users },
   { label: "employees", href: "/employees" as const, icon: BriefcaseBusiness },
   { label: "users", href: "/users" as const, icon: Users },
+  { label: "roles", href: "/roles" as const, icon: ShieldCheck },
   { label: "products", href: "/products" as const, icon: Package },
   { label: "menus", href: "/menus" as const, icon: Utensils },
 ];
