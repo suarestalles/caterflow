@@ -15,6 +15,7 @@ import {
   Users,
   Utensils,
   Wallet,
+  WalletCards,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
@@ -39,6 +40,11 @@ const financeNavigation = [
     label: "payables",
     href: "/finances/payables" as const,
     icon: Wallet,
+  },
+  {
+    label: "staffPayments",
+    href: "/finances/staff-payments" as const,
+    icon: WalletCards,
   },
   {
     label: "reports",

@@ -16,7 +16,6 @@ import { useLocale, useTranslations } from "next-intl";
 
 import { AppShell } from "@/components/layout/app-shell";
 import { apiRequest, ApiError } from "@/lib/api/client";
-import { Link } from "@/i18n/navigation";
 
 type ExpenseCategory =
   | "food"
@@ -526,13 +525,6 @@ export default function PayablesPage() {
             {t("refresh")}
           </button>
 
-          <Link
-            href="/finances/staff-payments"
-            className="flex h-10 items-center gap-2 rounded-md border px-4 text-sm font-medium transition hover:bg-muted"
-          >
-            {t("staffPayment")}
-          </Link>
-
           <button
             type="button"
             onClick={openExpenseModal}
@@ -621,39 +613,41 @@ export default function PayablesPage() {
             />
           </div>
 
-          <select
-            value={categoryFilter}
-            onChange={(e) => {
+          <div className="flex justify-end gap-2">
+            <select
+              value={categoryFilter}
+              onChange={(e) => {
                 setCategoryFilter(e.target.value);
                 setCurrentPage(1);
-            }}
-            className="h-10 rounded-md border bg-background px-3 text-sm outline-none focus:border-primary"
+              }}
+              className="h-10 rounded-md border bg-background px-3 text-sm outline-none focus:border-primary"
+              >
+              <option value="all">{t("allCategories")}</option>
+
+              {CATEGORIES.map((category) => (
+                  <option key={category} value={category}>
+                  {t(`categories.${category}`)}
+                  </option>
+              ))}
+            </select>
+
+            <select
+              value={statusFilter}
+              onChange={(event) => {
+                setStatusFilter(event.target.value);
+                setCurrentPage(1);
+              }}
+              className="h-10 rounded-md border bg-background px-3 text-sm outline-none focus:border-primary"
             >
-            <option value="all">{t("allCategories")}</option>
-
-            {CATEGORIES.map((category) => (
-                <option key={category} value={category}>
-                {t(`categories.${category}`)}
-                </option>
-            ))}
-          </select>
-
-          <select
-            value={statusFilter}
-            onChange={(event) => {
-              setStatusFilter(event.target.value);
-              setCurrentPage(1);
-            }}
-            className="h-10 rounded-md border bg-background px-3 text-sm outline-none focus:border-primary"
-          >
-            <option value="all">{t("allStatuses")}</option>
-            <option value="pending">{t("statuses.pending")}</option>
-            <option value="partially_paid">
-              {t("statuses.partiallyPaid")}
-            </option>
-            <option value="overdue">{t("statuses.overdue")}</option>
-            <option value="paid">{t("statuses.paid")}</option>
-          </select>
+              <option value="all">{t("allStatuses")}</option>
+              <option value="pending">{t("statuses.pending")}</option>
+              <option value="partially_paid">
+                {t("statuses.partiallyPaid")}
+              </option>
+              <option value="overdue">{t("statuses.overdue")}</option>
+              <option value="paid">{t("statuses.paid")}</option>
+            </select>
+          </div>
         </div>
 
         {isLoading ? (

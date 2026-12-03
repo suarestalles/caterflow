@@ -1,99 +1,214 @@
 
 "use client";
 
+import { useEffect, useState } from "react";
 import {
+  AlertCircle,
   ArrowUpRight,
   CalendarDays,
-  CheckCircle2,
   Clock3,
   FileText,
-  MapPin,
   Users,
   Wallet,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
+import { apiRequest } from "@/lib/api/client";
 
-const metrics = [
-  {
-    title: "eventsThisMonth",
-    value: 12,
-    description: "upcomingEvents",
-    icon: CalendarDays,
-  },
-  {
-    title: "pendingQuotes",
-    value: 8,
-    description: "awaitingApproval",
-    icon: FileText,
-  },
-  {
-    title: "expectedRevenue",
-    value: 8450,
-    description: "confirmedEvents",
-    icon: Wallet,
-  },
-  {
-    title: "activeClients",
-    value: 24,
-    description: "registeredClients",
-    icon: Users,
-  },
-];
+type Event = {
+  id: string;
+  name: string;
+  starts_at: string;
+  ends_at: string;
+  status: string;
+  city: string | null;
+};
 
-const upcomingEvents = [
-  {
-    id: 1,
-    name: "corporateEvent",
-    client: "Empresa ABC",
-    date: "2026-11-15T12:00:00",
-    location: "Valencia",
-    status: "confirmed",
-  },
-  {
-    id: 2,
-    name: "birthday",
-    client: "María González",
-    date: "2026-11-18T19:30:00",
-    location: "Paterna",
-    status: "confirmed",
-  },
-  {
-    id: 3,
-    name: "coffeeBreak",
-    client: "Empresa XYZ",
-    date: "2026-11-21T09:00:00",
-    location: "Valencia",
-    status: "preparing",
-  },
-];
+type EventListResponse = {
+  items: Event[];
+  total: number;
+};
 
-const recentActivities = [
-  {
-    id: 1,
-    title: "quoteCreated",
-    description: "corporateQuote",
-    time: "twentyMinutesAgo",
-    icon: FileText,
-  },
-  {
-    id: 2,
-    title: "eventConfirmed",
-    description: "mariasBirthday",
-    time: "twoHoursAgo",
-    icon: CheckCircle2,
-  },
-  {
-    id: 3,
-    title: "clientRegistered",
-    description: "companyXYZ",
-    time: "yesterday",
-    icon: Users,
-  },
-];
+type Quote = {
+  id: string;
+  quote_number: string;
+  title: string;
+  status: string;
+  valid_until: string | null;
+  total_amount: number;
+};
+
+type QuoteListResponse = {
+  items: Quote[];
+  total: number;
+};
+
+type ClientListResponse = {
+  items: unknown[];
+  total: number;
+};
+
+type FinancialOverview = {
+  contracted_revenue: number;
+  outstanding_receivables: number;
+  expenses_outstanding: number;
+};
+
+type DashboardData = {
+  eventsThisMonth: number;
+  upcomingEvents: Event[];
+  pendingQuotes: number;
+  expiringQuotes: Quote[];
+  activeClients: number;
+  financial: FinancialOverview | null;
+};
+
+const emptyData: DashboardData = {
+  eventsThisMonth: 0,
+  upcomingEvents: [],
+  pendingQuotes: 0,
+  expiringQuotes: [],
+  activeClients: 0,
+  financial: null,
+};
+
+function getMonthRange() {
+  const now = new Date();
+
+  const start = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    1,
+  );
+
+  const end = new Date(
+    now.getFullYear(),
+    now.getMonth() + 1,
+    0,
+    23,
+    59,
+    59,
+  );
+
+  return {
+    from: start.toISOString(),
+    to: end.toISOString(),
+  };
+}
+
+function getUpcomingRange() {
+  return new Date().toISOString();
+}
+
+function getExpiringQuotes(quotes: Quote[]) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const limit = new Date(today);
+  limit.setDate(limit.getDate() + 7);
+
+  return quotes
+    .filter((quote) => {
+      if (!quote.valid_until) return false;
+
+      const expiration = new Date(`${quote.valid_until}T00:00:00`);
+
+      return expiration >= today && expiration <= limit;
+    })
+    .sort((a, b) => {
+      return (
+        new Date(a.valid_until!).getTime() -
+        new Date(b.valid_until!).getTime()
+      );
+    });
+}
 
 export function DashboardOverview() {
   const t = useTranslations("Dashboard");
   const locale = useLocale();
+
+  const [data, setData] = useState<DashboardData>(emptyData);
+  const [loading, setLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
+
+  useEffect(() => {
+    async function loadDashboard() {
+      setLoading(true);
+      setHasError(false);
+
+      const month = getMonthRange();
+
+      const results = await Promise.allSettled([
+        apiRequest<EventListResponse>(
+          `events/?offset=0&limit=1&starts_at_from=${encodeURIComponent(month.from)}&starts_at_to=${encodeURIComponent(month.to)}`,
+        ),
+        apiRequest<EventListResponse>(
+          `events/?offset=0&limit=5&starts_at_from=${encodeURIComponent(getUpcomingRange())}`,
+        ),
+        apiRequest<QuoteListResponse>(
+          "quotes/?offset=0&limit=100&status=sent",
+        ),
+        apiRequest<ClientListResponse>(
+          "clients/?offset=0&limit=1&status=active",
+        ),
+        apiRequest<FinancialOverview>("finance/overview"),
+      ]);
+
+      const [
+        monthEvents,
+        upcomingEvents,
+        quotes,
+        clients,
+        financial,
+      ] = results;
+
+      const successfulRequests = results.filter(
+        (result) => result.status === "fulfilled",
+      ).length;
+
+      setHasError(successfulRequests === 0);
+
+      const quoteData =
+        quotes.status === "fulfilled" ? quotes.value : null;
+
+      setData({
+        eventsThisMonth:
+          monthEvents.status === "fulfilled"
+            ? monthEvents.value.total
+            : 0,
+
+        upcomingEvents:
+          upcomingEvents.status === "fulfilled"
+            ? upcomingEvents.value.items
+            : [],
+
+        pendingQuotes: quoteData?.total ?? 0,
+
+        expiringQuotes: quoteData
+          ? getExpiringQuotes(quoteData.items)
+          : [],
+
+        activeClients:
+          clients.status === "fulfilled"
+            ? clients.value.total
+            : 0,
+
+        financial:
+          financial.status === "fulfilled"
+            ? financial.value
+            : null,
+      });
+
+      setLoading(false);
+    }
+
+    loadDashboard();
+  }, []);
+
+  const currencyFormatter = new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency: "EUR",
+  });
 
   const dateFormatter = new Intl.DateTimeFormat(locale, {
     day: "2-digit",
@@ -101,15 +216,91 @@ export function DashboardOverview() {
     year: "numeric",
   });
 
-  const currencyFormatter = new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: "EUR",
-    maximumFractionDigits: 0,
+  const timeFormatter = new Intl.DateTimeFormat(locale, {
+    hour: "2-digit",
+    minute: "2-digit",
   });
+
+  const metrics = [
+    {
+      title: "eventsThisMonth",
+      value: data.eventsThisMonth,
+      description: "eventsRegisteredThisMonth",
+      icon: CalendarDays,
+      format: "number",
+    },
+    {
+      title: "pendingQuotes",
+      value: data.pendingQuotes,
+      description: "awaitingApproval",
+      icon: FileText,
+      format: "number",
+    },
+    {
+      title: "expiringQuotes",
+      value: data.expiringQuotes.length,
+      description: "expiringInSevenDays",
+      icon: Clock3,
+      format: "number",
+    },
+    {
+      title: "expectedRevenue",
+      value: data.financial?.contracted_revenue ?? 0,
+      description: "contractedRevenue",
+      icon: Wallet,
+      format: "currency",
+    },
+    {
+      title: "activeClients",
+      value: data.activeClients,
+      description: "registeredClients",
+      icon: Users,
+      format: "number",
+    },
+    {
+      title: "outstandingReceivables",
+      value: data.financial?.outstanding_receivables ?? 0,
+      description: "awaitingPayment",
+      icon: Wallet,
+      format: "currency",
+    },
+  ] as const;
+
+  function formatMetric(
+    value: number,
+    format: "number" | "currency",
+  ) {
+    if (format === "currency") {
+      return currencyFormatter.format(value);
+    }
+
+    return new Intl.NumberFormat(locale).format(value);
+  }
+
+  function getStatusLabel(status: string) {
+    const labels: Record<string, string> = {
+      draft: "draft",
+      confirmed: "confirmed",
+      in_progress: "inProgress",
+      completed: "completed",
+      cancelled: "cancelled",
+    };
+
+    const key = labels[status];
+
+    return key ? t(key) : status;
+  }
 
   return (
     <div className="space-y-8">
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {hasError && (
+        <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+          <AlertCircle size={18} />
+          {t("loadError")}
+        </div>
+      )}
+
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {metrics.map((metric) => {
           const Icon = metric.icon;
 
@@ -122,18 +313,19 @@ export function DashboardOverview() {
                 <p className="text-sm font-medium text-muted-foreground">
                   {t(metric.title)}
                 </p>
+
                 <div className="rounded-lg bg-primary/10 p-2 text-primary">
                   <Icon size={19} />
                 </div>
               </div>
 
               <p className="mt-4 text-2xl font-bold tracking-tight">
-                {metric.title === "expectedRevenue"
-                  ? currencyFormatter.format(metric.value)
-                  : new Intl.NumberFormat(locale, {
-                      minimumIntegerDigits:
-                        metric.title === "pendingQuotes" ? 2 : 1,
-                    }).format(metric.value)}
+                {loading
+                  ? "—"
+                  : formatMetric(
+                      Number(metric.value),
+                      metric.format,
+                    )}
               </p>
 
               <p className="mt-1 text-xs text-muted-foreground">
@@ -149,93 +341,139 @@ export function DashboardOverview() {
           <div className="flex items-center justify-between border-b border-border p-5">
             <div>
               <h2 className="font-semibold">{t("nextEvents")}</h2>
+
               <p className="mt-1 text-sm text-muted-foreground">
                 {t("scheduledEvents")}
               </p>
             </div>
 
-            <button className="flex items-center gap-1 text-sm font-medium text-primary hover:underline">
-              {t("viewAll")} <ArrowUpRight size={16} />
-            </button>
+            <Link
+              href="/events"
+              className="flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+            >
+              {t("viewAll")}
+              <ArrowUpRight size={16} />
+            </Link>
           </div>
 
-          <div className="divide-y divide-border">
-            {upcomingEvents.map((event) => (
-              <div
-                key={event.id}
-                className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div>
-                  <h3 className="font-medium">{t(event.name)}</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {event.client}
-                  </p>
-
-                  <div className="mt-3 flex flex-wrap gap-4 text-xs text-muted-foreground">
-                    <span className="flex items-center gap-1">
-                      <CalendarDays size={14} />
-                      {dateFormatter.format(new Date(event.date))}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Clock3 size={14} />
-                      {new Intl.DateTimeFormat(locale, {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      }).format(new Date(event.date))}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <MapPin size={14} />
-                      {event.location}
-                    </span>
-                  </div>
-                </div>
-
-                <span
-                  className={`w-fit rounded-full px-3 py-1 text-xs font-medium ${
-                    event.status === "confirmed"
-                      ? "bg-emerald-500/10 text-emerald-700"
-                      : "bg-amber-500/10 text-amber-700"
-                  }`}
+          {loading ? (
+            <div className="p-5 text-sm text-muted-foreground">
+              {t("loading")}
+            </div>
+          ) : data.upcomingEvents.length === 0 ? (
+            <div className="p-8 text-center text-sm text-muted-foreground">
+              {t("noUpcomingEvents")}
+            </div>
+          ) : (
+            <div className="divide-y divide-border">
+              {data.upcomingEvents.map((event) => (
+                <div
+                  key={event.id}
+                  className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"
                 >
-                  {t(event.status)}
-                </span>
-              </div>
-            ))}
-          </div>
+                  <div>
+                    <h3 className="font-medium">{event.name}</h3>
+
+                    <div className="mt-3 flex flex-wrap gap-4 text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1">
+                        <CalendarDays size={14} />
+                        {dateFormatter.format(
+                          new Date(event.starts_at),
+                        )}
+                      </span>
+
+                      <span className="flex items-center gap-1">
+                        <Clock3 size={14} />
+                        {timeFormatter.format(
+                          new Date(event.starts_at),
+                        )}
+                      </span>
+
+                      {event.city && (
+                        <span className="flex items-center gap-1">
+                          {event.city}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <span
+                    className={`w-fit rounded-full px-3 py-1 text-xs font-medium ${
+                      event.status === "completed"
+                        ? "bg-emerald-500/10 text-emerald-700"
+                        : "bg-amber-500/10 text-amber-700"
+                    }`}
+                  >
+                    {getStatusLabel(event.status)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="rounded-xl border border-border bg-card shadow-sm">
-          <div className="border-b border-border p-5">
-            <h2 className="font-semibold">{t("recentActivity")}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t("latestUpdates")}
-            </p>
+          <div className="flex items-center justify-between border-b border-border p-5">
+            <div>
+              <h2 className="font-semibold">
+                {t("expiringQuotesTitle")}
+              </h2>
+
+              <p className="mt-1 text-sm text-muted-foreground">
+                {t("expiringQuotesDescription")}
+              </p>
+            </div>
+
+            <Clock3 size={19} className="text-primary" />
           </div>
 
-          <div className="space-y-6 p-5">
-            {recentActivities.map((activity) => {
-              const Icon = activity.icon;
+          {loading ? (
+            <div className="p-5 text-sm text-muted-foreground">
+              {t("loading")}
+            </div>
+          ) : data.expiringQuotes.length === 0 ? (
+            <div className="p-8 text-center text-sm text-muted-foreground">
+              {t("noExpiringQuotes")}
+            </div>
+          ) : (
+            <div className="divide-y divide-border">
+              {data.expiringQuotes.map((quote) => (
+                <div key={quote.id} className="p-5">
+                  <p className="text-sm font-medium">
+                    {quote.quote_number}
+                  </p>
 
-              return (
-                <div key={activity.id} className="flex gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                    <Icon size={17} />
-                  </div>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {quote.title}
+                  </p>
 
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">
-                      {t(activity.title)}
-                    </p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {t(activity.description)}
-                    </p>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      {t(activity.time)}
-                    </p>
+                  <div className="mt-3 flex items-center justify-between gap-3">
+                    <span className="text-xs text-muted-foreground">
+                      {t("expiresOn")}{" "}
+                      {dateFormatter.format(
+                        new Date(`${quote.valid_until}T00:00:00`),
+                      )}
+                    </span>
+
+                    <span className="text-sm font-semibold">
+                      {currencyFormatter.format(
+                        Number(quote.total_amount),
+                      )}
+                    </span>
                   </div>
                 </div>
-              );
-            })}
+              ))}
+            </div>
+          )}
+
+          <div className="border-t border-border p-5">
+            <Link
+              href="/quotes"
+              className="flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+            >
+              {t("viewAllQuotes")}
+              <ArrowUpRight size={16} />
+            </Link>
           </div>
         </div>
       </section>
