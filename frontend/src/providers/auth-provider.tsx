@@ -131,8 +131,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void reloadSession();
-  }, [reloadSession]);
+    let cancelled = false;
+
+    async function loadInitialSession() {
+      try {
+        const currentSession = await requestSession();
+
+        if (!cancelled) {
+          setSession(currentSession);
+        }
+      } catch {
+        if (!cancelled) {
+          setSession(null);
+          setError(
+            "Não foi possível verificar sua sessão. Verifique sua conexão.",
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadInitialSession();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <AuthContext.Provider

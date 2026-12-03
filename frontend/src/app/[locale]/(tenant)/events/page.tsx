@@ -108,14 +108,9 @@ export default function EventsPage() {
 
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
 
-  const loadEvents = useCallback(async () => {
-    setIsLoading(true);
-    setError("");
-
+  const fetchEvents = useCallback(async () => {
     if (startsAtFrom && startsAtTo && startsAtFrom > startsAtTo) {
-      setError(t("invalidDateRange"));
-      setIsLoading(false);
-      return;
+      throw new Error(t("invalidDateRange"));
     }
 
     const params = new URLSearchParams({
@@ -123,13 +118,8 @@ export default function EventsPage() {
       limit: String(PAGE_SIZE),
     });
 
-    if (search) {
-      params.set("search", search);
-    }
-
-    if (status !== "all") {
-      params.set("status", status);
-    }
+    if (search) params.set("search", search);
+    if (status !== "all") params.set("status", status);
 
     if (startsAtFrom) {
       params.set(
@@ -145,47 +135,58 @@ export default function EventsPage() {
       );
     }
 
-    try {
-      const [eventsResponse, clientsResponse] = await Promise.all([
-        apiRequest<EventListResponse>(
-          `events/?${params.toString()}`,
-        ),
-        apiRequest<ClientListResponse>(
-          "clients/?offset=0&limit=100&status=all",
-        ).catch(() => null),
-      ]);
+    const [eventsResponse, clientsResponse] = await Promise.all([
+      apiRequest<EventListResponse>(`events/?${params.toString()}`),
+      apiRequest<ClientListResponse>(
+        "clients/?offset=0&limit=100&status=all",
+      ).catch(() => null),
+    ]);
 
-      setEvents(eventsResponse.items);
-      setTotal(eventsResponse.total);
+    const clientMap: Record<string, string> = {};
 
-      if (clientsResponse) {
-        const clientMap: Record<string, string> = {};
-
-        for (const client of clientsResponse.items) {
-          clientMap[client.id] = client.name;
-        }
-
-        setClients(clientMap);
-      }
-    } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : t("loadError"),
-      );
-    } finally {
-      setIsLoading(false);
+    for (const client of clientsResponse?.items ?? []) {
+      clientMap[client.id] = client.name;
     }
-  }, [
-    offset,
-    search,
-    status,
-    startsAtFrom,
-    startsAtTo,
-    t,
-  ]);
+
+    return {
+      events: eventsResponse.items,
+      total: eventsResponse.total,
+      clients: clientMap,
+    };
+  }, [offset, search, status, startsAtFrom, startsAtTo, t]);
 
   useEffect(() => {
-    void loadEvents();
-  }, [loadEvents, reloadKey]);
+    let cancelled = false;
+
+    async function loadInitialEvents() {
+      try {
+        setError("");
+        const data = await fetchEvents();
+
+        if (!cancelled) {
+          setEvents(data.events);
+          setTotal(data.total);
+          setClients(data.clients);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof Error ? err.message : t("loadError"),
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadInitialEvents();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchEvents, reloadKey, t]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -312,7 +313,10 @@ export default function EventsPage() {
 
           <button
             type="button"
-            onClick={() => setReloadKey((current) => current + 1)}
+            onClick={() => {
+              setIsLoading(true);
+              setReloadKey((current) => current + 1);
+            }}
             disabled={isLoading}
             title={t("refresh")}
             aria-label={t("refresh")}

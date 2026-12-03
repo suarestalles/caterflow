@@ -61,24 +61,27 @@ export default function EmployeesPage() {
     useState<Employee | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
-  const loadEmployees = useCallback(async () => {
-    setIsLoading(true);
-    setError("");
-
+  const fetchEmployees = useCallback(async () => {
     const params = new URLSearchParams({
       offset: String(offset),
       limit: String(PAGE_SIZE),
+      status,
+      employment_type: employmentType,
     });
 
     if (search) params.set("search", search);
 
-    params.set("status", status);
-    params.set("employment_type", employmentType);
+    return apiRequest<EmployeeListResponse>(
+      `employees/?${params.toString()}`,
+    );
+  }, [offset, search, status, employmentType]);
+
+  const loadEmployees = useCallback(async () => {
+    setIsLoading(true);
+    setError("");
 
     try {
-      const response = await apiRequest<EmployeeListResponse>(
-        `employees/?${params.toString()}`,
-      );
+      const response = await fetchEmployees();
 
       setEmployees(response.items);
       setTotal(response.total);
@@ -89,14 +92,43 @@ export default function EmployeesPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [offset, search, status, employmentType, t]);
+  }, [fetchEmployees, t]);
 
   useEffect(() => {
-    void loadEmployees();
-  }, [loadEmployees, reloadKey]);
+    let cancelled = false;
+
+    async function loadInitialEmployees() {
+      try {
+        const response = await fetchEmployees();
+
+        if (!cancelled) {
+          setEmployees(response.items);
+          setTotal(response.total);
+          setError("");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof ApiError ? err.message : t("loadError"),
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadInitialEmployees();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchEmployees, reloadKey, t]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
+      setIsLoading(true);
       setOffset(0);
       setSearch(searchInput.trim());
     }, 300);
@@ -130,6 +162,7 @@ export default function EmployeesPage() {
     setSearchInput("");
     setSearch("");
     setOffset(0);
+    setIsLoading(true);
     setReloadKey((current) => current + 1);
   }
 
@@ -150,6 +183,7 @@ export default function EmployeesPage() {
       });
 
       setSuccess(t("archivedSuccess"));
+      setIsLoading(true);
 
       if (employees.length === 1 && offset > 0) {
         setOffset((current) => Math.max(0, current - PAGE_SIZE));
@@ -167,23 +201,29 @@ export default function EmployeesPage() {
 
   async function handleRestore(employee: Employee) {
     const confirmed = window.confirm(
-        `Deseja reativar ${employee.name}?`,
+      `Deseja reativar ${employee.name}?`,
     );
 
     if (!confirmed) return;
 
+    setProcessingId(employee.id);
+    setError("");
+    setSuccess("");
+
     try {
-        await apiRequest(
+      await apiRequest(
         `employees/${employee.id}/restore`,
         { method: "POST" },
-        );
+      );
 
-        setSuccess(t("restoredSuccess"));
-        await loadEmployees();
+      setSuccess(t("restoredSuccess"));
+      await loadEmployees();
     } catch {
-        setError(t("restoreError"));
+      setError(t("restoreError"));
+    } finally {
+      setProcessingId(null);
     }
-    }
+  }
 
   const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -252,9 +292,10 @@ export default function EmployeesPage() {
             <select
                 value={status}
                 onChange={(event) => {
-                setOffset(0);
-                setStatus(event.target.value as "active" | "inactive" | "all");
-                setSuccess("");
+                  setIsLoading(true);
+                  setOffset(0);
+                  setStatus(event.target.value as "active" | "inactive" | "all");
+                  setSuccess("");
                 }}
                 className="h-10 rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary"
             >
@@ -266,10 +307,11 @@ export default function EmployeesPage() {
             <select
                 value={employmentType}
                 onChange={(event) => {
-                setOffset(0);
-                setEmploymentType(
+                  setIsLoading(true);
+                  setOffset(0);
+                  setEmploymentType(
                     event.target.value as "all" | "employee" | "freelancer",
-                );
+                  );
                 }}
                 className="h-10 rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary"
             >
@@ -390,8 +432,8 @@ export default function EmployeesPage() {
                                 onClick={() => handleRestore(employee)}
                                 type="button"
                                 disabled={isProcessing}
-                                title={t("edit")}
-                                aria-label={t("edit")}
+                                title={t("restore")}
+                                aria-label={t("restore")}
                                 className="flex size-9 items-center justify-center rounded-md border text-muted-foreground transition hover:bg-muted disabled:opacity-50"
                             >
                                 {isProcessing ? (
@@ -447,9 +489,10 @@ export default function EmployeesPage() {
             <button
               type="button"
               disabled={offset === 0 || isLoading}
-              onClick={() =>
-                setOffset((value) => Math.max(0, value - PAGE_SIZE))
-              }
+              onClick={() => {
+                setIsLoading(true);
+                setOffset((value) => Math.max(0, value - PAGE_SIZE));
+              }}
               className="rounded-md border px-3 py-2 text-sm disabled:opacity-40"
             >
               {t("previous")}
@@ -458,7 +501,10 @@ export default function EmployeesPage() {
             <button
               type="button"
               disabled={offset + PAGE_SIZE >= total || isLoading}
-              onClick={() => setOffset((value) => value + PAGE_SIZE)}
+              onClick={() => {
+                setIsLoading(true);
+                setOffset((value) => value + PAGE_SIZE);
+              }}
               className="rounded-md border px-3 py-2 text-sm disabled:opacity-40"
             >
               {t("next")}

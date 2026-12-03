@@ -6,7 +6,6 @@ import { useParams } from "next/navigation";
 import {
   ArrowLeft,
   CalendarDays,
-  CheckCircle,
   Clock3,
   ExternalLink,
   Loader2,
@@ -215,78 +214,103 @@ export default function EventDetailsPage() {
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
-  const loadDetails = useCallback(async () => {
-    setIsLoading(true);
-    setError("");
+  const fetchDetails = useCallback(async () => {
+    const eventData = await apiRequest<Event>(
+      `events/${eventId}`,
+    );
 
-    try {
-      const eventData = await apiRequest<Event>(
-        `events/${eventId}`,
-      );
+    const [
+      clientData,
+      employeeData,
+      assignmentData,
+      financialData,
+      scheduleData,
+      paymentData,
+      expenseData,
+      quoteData,
+    ] = await Promise.all([
+      optionalRequest<Client>(
+        `clients/${eventData.client_id}`,
+      ),
+      optionalRequest<ListResponse<Employee>>(
+        "employees/?offset=0&limit=100&status=all",
+      ),
+      optionalRequest<ListResponse<Assignment>>(
+        `event-staff-assignments/?event_id=${eventId}&offset=0&limit=100`,
+      ),
+      optionalRequest<FinancialSummary>(
+        `events/${eventId}/financial-summary`,
+      ),
+      optionalRequest<PaymentSchedule>(
+        `payments/events/${eventId}/schedule`,
+      ),
+      optionalRequest<Payment[]>(
+        `payments/events/${eventId}`,
+      ),
+      optionalRequest<Expense[]>(
+        `expenses/events/${eventId}`,
+      ),
+      optionalRequest<ListResponse<Quote>>(
+        `quotes/?event_id=${eventId}&offset=0&limit=100`,
+      ),
+    ]);
 
-      setEvent(eventData);
+    const linkedQuotes = quoteData?.items ?? [];
 
-      const [
-        clientData,
-        employeeData,
-        assignmentData,
-        financialData,
-        scheduleData,
-        paymentData,
-        expenseData,
-        quoteData,
-      ] = await Promise.all([
-        optionalRequest<Client>(
-          `clients/${eventData.client_id}`,
-        ),
-        optionalRequest<ListResponse<Employee>>(
-          "employees/?offset=0&limit=100&status=all",
-        ),
-        optionalRequest<ListResponse<Assignment>>(
-          `event-staff-assignments/?event_id=${eventId}&offset=0&limit=100`,
-        ),
-        optionalRequest<FinancialSummary>(
-          `events/${eventId}/financial-summary`,
-        ),
-        optionalRequest<PaymentSchedule>(
-          `payments/events/${eventId}/schedule`,
-        ),
-        optionalRequest<Payment[]>(
-          `payments/events/${eventId}`,
-        ),
-        optionalRequest<Expense[]>(
-          `expenses/events/${eventId}`,
-        ),
-        optionalRequest<ListResponse<Quote>>(
-          `quotes/?event_id=${eventId}&offset=0&limit=100`,
-        ),
-      ]);
-
-      setClient(clientData);
-      setEmployees(employeeData?.items ?? null);
-      setAssignments(assignmentData?.items ?? null);
-      setFinancial(financialData);
-      setSchedule(scheduleData);
-      setPayments(paymentData);
-      setExpenses(expenseData);
-      const linkedQuotes = quoteData?.items ?? [];
-      setQuote(
-      linkedQuotes.find((item) => item.status === "accepted") ??
-          linkedQuotes[0] ??
-          null,
-      );
-    } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : t("loadError"),
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [eventId, t]);
+    return {
+      event: eventData,
+      client: clientData,
+      employees: employeeData?.items ?? null,
+      assignments: assignmentData?.items ?? null,
+      financial: financialData,
+      schedule: scheduleData,
+      payments: paymentData,
+      expenses: expenseData,
+      quote:
+        linkedQuotes.find((item) => item.status === "accepted") ??
+        linkedQuotes[0] ??
+        null,
+    };
+  }, [eventId]);
 
   useEffect(() => {
-    void loadDetails();
-  }, [loadDetails, reloadKey]);
+    let cancelled = false;
+
+    async function loadInitialDetails() {
+      try {
+        const data = await fetchDetails();
+
+        if (!cancelled) {
+          setEvent(data.event);
+          setClient(data.client);
+          setEmployees(data.employees);
+          setAssignments(data.assignments);
+          setFinancial(data.financial);
+          setSchedule(data.schedule);
+          setPayments(data.payments);
+          setExpenses(data.expenses);
+          setQuote(data.quote);
+          setError("");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof ApiError ? err.message : t("loadError"),
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadInitialDetails();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchDetails, reloadKey, t]);
 
   function formatDate(value: string) {
     return new Intl.DateTimeFormat(locale, {
@@ -410,7 +434,10 @@ export default function EventDetailsPage() {
 
           <button
             type="button"
-            onClick={() => setReloadKey((value) => value + 1)}
+            onClick={() => {
+              setIsLoading(true);
+              setReloadKey((value) => value + 1);
+            }}
             disabled={isLoading}
             title={t("refresh")}
             aria-label={t("refresh")}

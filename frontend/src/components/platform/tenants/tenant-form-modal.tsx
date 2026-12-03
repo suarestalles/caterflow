@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Loader2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 
@@ -22,8 +22,16 @@ type TenantFormModalProps = {
   onSuccess: (action: "created" | "updated") => void;
 };
 
-export function TenantFormModal({
-  open,
+export function TenantFormModal(props: TenantFormModalProps) {
+  return (
+    <TenantFormModalContent
+      key={`${props.tenant?.id ?? "new"}-${props.open}`}
+      {...props}
+    />
+  );
+}
+
+function TenantFormModalContent({
   tenant,
   onClose,
   onSuccess,
@@ -33,13 +41,6 @@ export function TenantFormModal({
   const [name, setName] = useState(tenant?.name ?? "");
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
-
-  useEffect(() => {
-    if (open) {
-      setName(tenant?.name ?? "");
-      setError("");
-    }
-  }, [open, tenant]);
 
   if (!open) return null;
 

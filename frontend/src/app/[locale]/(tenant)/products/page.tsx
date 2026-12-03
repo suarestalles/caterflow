@@ -55,21 +55,15 @@ export default function ProductsPage() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
-  const loadCategories = useCallback(async () => {
-    try {
-      const response = await apiRequest<ListResponse<ProductCategory>>(
-        "product-categories/?offset=0&limit=100",
-      );
-      setCategories(response.items);
-    } catch {
-      setError(t("categoriesLoadError"));
-    }
-  }, [t]);
+  const fetchCategories = useCallback(async () => {
+    const response = await apiRequest<ListResponse<ProductCategory>>(
+      "product-categories/?offset=0&limit=100",
+    );
 
-  const loadProducts = useCallback(async () => {
-    setIsLoading(true);
-    setError("");
+    return response.items;
+  }, []);
 
+  const fetchProducts = useCallback(async () => {
     const params = new URLSearchParams({
       offset: String(offset),
       limit: String(PAGE_SIZE),
@@ -80,29 +74,66 @@ export default function ProductsPage() {
     if (type !== "all") params.set("type", type);
     if (categoryId) params.set("category_id", categoryId);
 
-    try {
-      const response = await apiRequest<ListResponse<Product>>(
-        `products/?${params.toString()}`,
-      );
+    return apiRequest<ListResponse<Product>>(
+      `products/?${params.toString()}`,
+    );
+  }, [offset, search, type, categoryId, status]);
 
-      setProducts(response.items);
-      setTotal(response.total);
-    } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : t("loadError"),
-      );
-    } finally {
-      setIsLoading(false);
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadInitialCategories() {
+      try {
+        const nextCategories = await fetchCategories();
+
+        if (!cancelled) {
+          setCategories(nextCategories);
+        }
+      } catch {
+        if (!cancelled) {
+          setError(t("categoriesLoadError"));
+        }
+      }
     }
-  }, [offset, search, type, categoryId, status, t]);
+
+    void loadInitialCategories();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchCategories, t]);
 
   useEffect(() => {
-    void loadCategories();
-  }, [loadCategories]);
+    let cancelled = false;
 
-  useEffect(() => {
-    void loadProducts();
-  }, [loadProducts, reloadKey]);
+    async function loadInitialProducts() {
+      try {
+        const response = await fetchProducts();
+
+        if (!cancelled) {
+          setProducts(response.items);
+          setTotal(response.total);
+          setError("");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof ApiError ? err.message : t("loadError"),
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadInitialProducts();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchProducts, reloadKey, t]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {

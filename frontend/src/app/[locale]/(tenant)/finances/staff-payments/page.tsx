@@ -45,27 +45,6 @@ type Assignment = {
   updated_at: string;
 };
 
-type AssignmentResponse = {
-  items: Assignment[];
-  total: number;
-  offset: number;
-  limit: number;
-};
-
-type EmployeeResponse = {
-  items: Employee[];
-  total: number;
-  offset: number;
-  limit: number;
-};
-
-type EventResponse = {
-  items: Event[];
-  total: number;
-  offset: number;
-  limit: number;
-};
-
 type CompensationBalance = {
   assignment_id: string;
   compensation_due: string;
@@ -228,52 +207,55 @@ export default function StaffPaymentsPage() {
       timeZone: "Europe/Madrid",
     }).format(new Date(value));
 
+  const fetchData = useCallback(async () => {
+    const [assignments, employees, events] = await Promise.all([
+      fetchAllPages<Assignment>((offset) =>
+        `event-staff-assignments/?offset=${offset}&limit=${API_PAGE_SIZE}&status=completed`,
+      ),
+      fetchAllPages<Employee>((offset) =>
+        `employees/?offset=${offset}&limit=${API_PAGE_SIZE}&status=all`,
+      ),
+      fetchAllPages<Event>((offset) =>
+        `events/?offset=${offset}&limit=${API_PAGE_SIZE}`,
+      ),
+    ]);
+
+    const eligibleAssignments = assignments.filter(
+      (assignment) =>
+        assignment.status === "completed" &&
+        assignment.actual_compensation !== null,
+    );
+
+    const balances = await Promise.all(
+      eligibleAssignments.map((assignment) =>
+        apiRequest<CompensationBalance>(
+          `employee-compensation-payments/assignments/${assignment.id}/balance`,
+        ),
+      ),
+    );
+
+    const employeeMap = new Map(
+      employees.map((employee) => [employee.id, employee]),
+    );
+
+    const eventMap = new Map(
+      events.map((event) => [event.id, event]),
+    );
+
+    return eligibleAssignments.map((assignment, index) => ({
+      assignment,
+      employee: employeeMap.get(assignment.employee_id),
+      event: eventMap.get(assignment.event_id),
+      balance: balances[index],
+    }));
+  }, []);
+
   const loadData = useCallback(async () => {
     setIsLoading(true);
     setError("");
 
     try {
-      const [assignments, employees, events] = await Promise.all([
-        fetchAllPages<Assignment>((offset) =>
-          `event-staff-assignments/?offset=${offset}&limit=${API_PAGE_SIZE}&status=completed`,
-        ),
-        fetchAllPages<Employee>((offset) =>
-          `employees/?offset=${offset}&limit=${API_PAGE_SIZE}&status=all`,
-        ),
-        fetchAllPages<Event>((offset) =>
-          `events/?offset=${offset}&limit=${API_PAGE_SIZE}`,
-        ),
-      ]);
-
-      const eligibleAssignments = assignments.filter(
-        (assignment) =>
-          assignment.status === "completed" &&
-          assignment.actual_compensation !== null,
-      );
-
-      const balances = await Promise.all(
-        eligibleAssignments.map((assignment) =>
-          apiRequest<CompensationBalance>(
-            `employee-compensation-payments/assignments/${assignment.id}/balance`,
-          ),
-        ),
-      );
-
-      const employeeMap = new Map(
-        employees.map((employee) => [employee.id, employee]),
-      );
-
-      const eventMap = new Map(
-        events.map((event) => [event.id, event]),
-      );
-
-      const nextRows = eligibleAssignments.map((assignment, index) => ({
-        assignment,
-        employee: employeeMap.get(assignment.employee_id),
-        event: eventMap.get(assignment.event_id),
-        balance: balances[index],
-      }));
-
+      const nextRows = await fetchData();
       setRows(nextRows);
       setCurrentPage(1);
     } catch (err) {
@@ -283,11 +265,39 @@ export default function StaffPaymentsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [t]);
+  }, [fetchData, t]);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    let cancelled = false;
+
+    async function loadInitialData() {
+      try {
+        const nextRows = await fetchData();
+
+        if (!cancelled) {
+          setRows(nextRows);
+          setCurrentPage(1);
+          setError("");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof ApiError ? err.message : t("loadError"),
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadInitialData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchData, t]);
 
   const filteredRows = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();

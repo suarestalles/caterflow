@@ -1,5 +1,7 @@
+from datetime import datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -1161,3 +1163,77 @@ def test_update_quote_status_cannot_accept_without_creating_event(
     assert quote_response.status_code == 200
     assert quote_response.json()["status"] == "sent"
     assert quote_response.json()["event_id"] is None
+
+
+def test_accept_expired_quote_updates_status_and_does_not_create_event(
+    db_session,
+    api_client,
+):
+    client, tenant, _ = api_client
+    quote_client = create_client_for_tenant(db_session, tenant)
+
+    expired_date = datetime.now(ZoneInfo("Europe/Madrid")).date() - timedelta(days=1)
+
+    with client:
+        created = client.post(
+            "/api/v1/quotes/",
+            json=create_quote_payload(
+                quote_client.id,
+                valid_until=expired_date.isoformat(),
+            ),
+        )
+
+        assert created.status_code == 201
+
+        quote_id = created.json()["id"]
+
+        sent = client.post(f"/api/v1/quotes/{quote_id}/send")
+        assert sent.status_code == 200
+
+        response = client.post(
+            f"/api/v1/quotes/{quote_id}/accept",
+            json=create_accept_quote_payload(),
+        )
+
+        quote_response = client.get(f"/api/v1/quotes/{quote_id}")
+
+    assert response.status_code == 422
+    assert "expired" in response.json()["detail"].lower()
+
+    assert quote_response.status_code == 200
+    assert quote_response.json()["status"] == "expired"
+    assert quote_response.json()["event_id"] is None
+
+
+def test_accept_quote_valid_until_today_is_allowed(
+    db_session,
+    api_client,
+):
+    client, tenant, _ = api_client
+    quote_client = create_client_for_tenant(db_session, tenant)
+
+    today = datetime.now(ZoneInfo("Europe/Madrid")).date()
+
+    with client:
+        created = client.post(
+            "/api/v1/quotes/",
+            json=create_quote_payload(
+                quote_client.id,
+                valid_until=today.isoformat(),
+            ),
+        )
+
+        assert created.status_code == 201
+
+        quote_id = created.json()["id"]
+
+        sent = client.post(f"/api/v1/quotes/{quote_id}/send")
+        assert sent.status_code == 200
+
+        response = client.post(
+            f"/api/v1/quotes/{quote_id}/accept",
+            json=create_accept_quote_payload(),
+        )
+
+    assert response.status_code == 201
+    assert response.json()["status"] == "draft"

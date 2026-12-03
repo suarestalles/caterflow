@@ -48,7 +48,16 @@ const inputClass =
 
 const labelClass = "text-sm font-medium";
 
-export function EmployeeFormModal({
+export function EmployeeFormModal(props: EmployeeFormModalProps) {
+  return (
+    <EmployeeFormModalContent
+      key={props.employee?.id ?? "new"}
+      {...props}
+    />
+  );
+}
+
+function EmployeeFormModalContent({
   employee,
   onClose,
   onSuccess,
@@ -56,17 +65,13 @@ export function EmployeeFormModal({
   const t = useTranslations("Employees");
   const isEditing = Boolean(employee);
 
-  const [formData, setFormData] = useState(INITIAL_FORM);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (!employee) {
-      setFormData(INITIAL_FORM);
-      return;
-    }
+    const [formData, setFormData] = useState(() => {
+    if (!employee) return INITIAL_FORM;
 
-    setFormData({
+    return {
       name: employee.name,
       employment_type: employee.employment_type,
       position: employee.position ?? "",
@@ -79,8 +84,8 @@ export function EmployeeFormModal({
         employee.default_compensation_rate == null
           ? ""
           : String(employee.default_compensation_rate),
-    });
-  }, [employee]);
+    };
+  });
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {

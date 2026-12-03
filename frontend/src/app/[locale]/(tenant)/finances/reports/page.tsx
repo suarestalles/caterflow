@@ -119,40 +119,76 @@ export default function FinancialReportsPage() {
     [locale],
   );
 
-  const loadReport = useCallback(async () => {
-    if (!startDate || !endDate) return;
+  const fetchReport = useCallback(async () => {
+    if (!startDate || !endDate) return null;
 
     if (startDate > endDate) {
-      setError(t("reports.invalidPeriod"));
-      return;
+      throw new Error(t("reports.invalidPeriod"));
     }
 
+    const query = new URLSearchParams({
+      start_date: startDate,
+      end_date: endDate,
+    });
+
+    return apiRequest<FinancialReport>(
+      `finance/reports?${query.toString()}`,
+    );
+  }, [startDate, endDate, t]);
+
+  const loadReport = useCallback(async () => {
     setIsLoading(true);
     setError("");
 
     try {
-      const query = new URLSearchParams({
-        start_date: startDate,
-        end_date: endDate,
-      });
+      const response = await fetchReport();
 
-      const response = await apiRequest<FinancialReport>(
-        `finance/reports?${query.toString()}`,
-      );
-
-      setReport(response);
+      if (response) {
+        setReport(response);
+      }
     } catch (err) {
       setError(
-        err instanceof ApiError ? err.message : t("loadError"),
+        err instanceof ApiError || err instanceof Error
+          ? err.message
+          : t("loadError"),
       );
     } finally {
       setIsLoading(false);
     }
-  }, [startDate, endDate, t]);
+  }, [fetchReport, t]);
 
   useEffect(() => {
-    void loadReport();
-  }, [loadReport]);
+    let cancelled = false;
+
+    async function loadInitialReport() {
+      try {
+        const response = await fetchReport();
+
+        if (!cancelled && response) {
+          setReport(response);
+          setError("");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof ApiError || err instanceof Error
+              ? err.message
+              : t("loadError"),
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadInitialReport();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchReport, t]);
 
   const maxCategoryAmount = useMemo(() => {
     if (!report?.expenses_by_category.length) return 0;

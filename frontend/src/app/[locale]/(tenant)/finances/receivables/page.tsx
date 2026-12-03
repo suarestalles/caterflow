@@ -71,30 +71,35 @@ export default function ReceivablesPage() {
       timeZone: "UTC",
     }).format(new Date(`${value}T00:00:00Z`));
 
+  const fetchReceivables = useCallback(async () => {
+    const firstPage = await apiRequest<ReceivablesResponse>(
+      `finance/receivables?offset=0&limit=${API_PAGE_SIZE}`,
+    );
+
+    const allItems = [...firstPage.items];
+    let offset = firstPage.items.length;
+
+    while (offset < firstPage.total) {
+      const response = await apiRequest<ReceivablesResponse>(
+        `finance/receivables?offset=${offset}&limit=${API_PAGE_SIZE}`,
+      );
+
+      if (response.items.length === 0) break;
+
+      allItems.push(...response.items);
+      offset += response.items.length;
+    }
+
+    return allItems;
+  }, []);
+
   const loadReceivables = useCallback(async () => {
     setIsLoading(true);
     setError("");
 
     try {
-      const firstPage = await apiRequest<ReceivablesResponse>(
-        `finance/receivables?offset=0&limit=${API_PAGE_SIZE}`,
-      );
-
-      const allItems = [...firstPage.items];
-      let offset = firstPage.items.length;
-
-      while (offset < firstPage.total) {
-        const response = await apiRequest<ReceivablesResponse>(
-          `finance/receivables?offset=${offset}&limit=${API_PAGE_SIZE}`,
-        );
-
-        if (response.items.length === 0) break;
-
-        allItems.push(...response.items);
-        offset += response.items.length;
-      }
-
-      setItems(allItems);
+      const data = await fetchReceivables();
+      setItems(data);
       setCurrentPage(1);
     } catch (err) {
       setError(
@@ -103,11 +108,39 @@ export default function ReceivablesPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [t]);
+  }, [fetchReceivables, t]);
 
   useEffect(() => {
-    void loadReceivables();
-  }, [loadReceivables]);
+    let cancelled = false;
+
+    async function loadInitialReceivables() {
+      try {
+        const data = await fetchReceivables();
+
+        if (!cancelled) {
+          setItems(data);
+          setCurrentPage(1);
+          setError("");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof ApiError ? err.message : t("loadError"),
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadInitialReceivables();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchReceivables, t]);
 
   const filteredItems = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();

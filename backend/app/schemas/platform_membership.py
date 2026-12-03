@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict
 
 class PlatformMembershipCreate(BaseModel):
     user_id: UUID
-    role_id: UUID
+    role_id: UUID | None = None
 
 
 class PlatformMembershipUpdate(BaseModel):

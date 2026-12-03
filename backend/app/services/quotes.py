@@ -1,7 +1,9 @@
 import re
+from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -515,6 +517,14 @@ def accept_quote(
 
         if quote.status != QuoteStatus.SENT:
             raise InvalidQuoteDataError("Only sent quotes can be accepted.")
+
+        business_date = datetime.now(ZoneInfo("Europe/Madrid")).date()
+
+        if quote.valid_until is not None and quote.valid_until < business_date:
+            quote.status = QuoteStatus.EXPIRED.value
+            db.commit()
+
+            raise InvalidQuoteDataError("This quote has expired and cannot be accepted.")
 
         if quote.event_id is not None:
             raise InvalidQuoteDataError("This quote has already been converted into an event.")

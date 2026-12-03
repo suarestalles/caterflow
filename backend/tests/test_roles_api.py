@@ -1,4 +1,3 @@
-
 from sqlalchemy import select
 
 from app.core.permissions import PermissionCode
@@ -6,7 +5,6 @@ from app.models.membership import Membership
 from app.models.membership_role import MembershipRole
 from app.models.role import Role
 from app.models.tenant import Tenant
-
 
 ROLE_PERMISSIONS = [
     PermissionCode.ROLES_READ,
@@ -292,9 +290,7 @@ def test_delete_custom_role_api(api_client_factory, db_session):
     assert response.status_code == 204
     assert response.content == b""
 
-    persisted_role = db_session.scalar(
-        select(Role).where(Role.id == role_id)
-    )
+    persisted_role = db_session.scalar(select(Role).where(Role.id == role_id))
     assert persisted_role is None
 
 
@@ -388,8 +384,6 @@ def test_role_permissions_api_requires_owner(
     db_session.flush()
 
     with client:
-        response = client.get(
-            f"/api/v1/roles/{role.id}/permissions"
-        )
+        response = client.get(f"/api/v1/roles/{role.id}/permissions")
 
     assert response.status_code == 403

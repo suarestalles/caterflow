@@ -199,16 +199,59 @@ export default function PayablesPage() {
       timeZone: "UTC",
     }).format(new Date(`${value.slice(0, 10)}T00:00:00Z`));
 
-  const loadEvents = useCallback(async () => {
+  const fetchEvents = useCallback(async () => {
     try {
       const response = await apiRequest<EventListResponse>(
         "events/?offset=0&limit=100",
       );
-
-      setEvents(response.items);
+      return response.items;
     } catch {
-      // O vínculo com evento é opcional.
+      return null;
     }
+  }, []);
+
+  const fetchExpenses = useCallback(async () => {
+    const firstPage = await apiRequest<ExpenseListResponse>(
+      `expenses/?offset=0&limit=${API_PAGE_SIZE}`,
+    );
+
+    const allItems = [...firstPage.items];
+    let offset = firstPage.items.length;
+
+    while (offset < firstPage.total) {
+      const response = await apiRequest<ExpenseListResponse>(
+        `expenses/?offset=${offset}&limit=${API_PAGE_SIZE}`,
+      );
+
+      if (response.items.length === 0) break;
+
+      allItems.push(...response.items);
+      offset += response.items.length;
+    }
+
+    const balanceEntries = await Promise.all(
+      allItems.map(async (expense) => {
+        try {
+          const balance = await apiRequest<ExpenseBalance>(
+            `expenses/${expense.id}/balance`,
+          );
+          return [expense.id, balance] as const;
+        } catch {
+          return [expense.id, null] as const;
+        }
+      }),
+    );
+
+    const nextBalances: Record<string, ExpenseBalance> = {};
+
+    for (const [id, balance] of balanceEntries) {
+      if (balance) nextBalances[id] = balance;
+    }
+
+    return {
+      items: allItems,
+      balances: nextBalances,
+    };
   }, []);
 
   const loadExpenses = useCallback(async () => {
@@ -216,46 +259,9 @@ export default function PayablesPage() {
     setError("");
 
     try {
-      const firstPage = await apiRequest<ExpenseListResponse>(
-        `expenses/?offset=0&limit=${API_PAGE_SIZE}`,
-      );
-
-      const allItems = [...firstPage.items];
-      let offset = firstPage.items.length;
-
-      while (offset < firstPage.total) {
-        const response = await apiRequest<ExpenseListResponse>(
-          `expenses/?offset=${offset}&limit=${API_PAGE_SIZE}`,
-        );
-
-        if (response.items.length === 0) break;
-
-        allItems.push(...response.items);
-        offset += response.items.length;
-      }
-
-      const balanceEntries = await Promise.all(
-        allItems.map(async (expense) => {
-          try {
-            const balance = await apiRequest<ExpenseBalance>(
-              `expenses/${expense.id}/balance`,
-            );
-
-            return [expense.id, balance] as const;
-          } catch {
-            return [expense.id, null] as const;
-          }
-        }),
-      );
-
-      const nextBalances: Record<string, ExpenseBalance> = {};
-
-      for (const [id, balance] of balanceEntries) {
-        if (balance) nextBalances[id] = balance;
-      }
-
-      setItems(allItems);
-      setBalances(nextBalances);
+      const data = await fetchExpenses();
+      setItems(data.items);
+      setBalances(data.balances);
       setCurrentPage(1);
     } catch (err) {
       setError(
@@ -264,12 +270,43 @@ export default function PayablesPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [t]);
+  }, [fetchExpenses, t]);
 
   useEffect(() => {
-    void loadExpenses();
-    void loadEvents();
-  }, [loadExpenses, loadEvents]);
+    let cancelled = false;
+
+    async function loadInitialData() {
+      const [expensesResult, eventsResult] = await Promise.allSettled([
+        fetchExpenses(),
+        fetchEvents(),
+      ]);
+
+      if (cancelled) return;
+
+      if (expensesResult.status === "fulfilled") {
+        setItems(expensesResult.value.items);
+        setBalances(expensesResult.value.balances);
+        setCurrentPage(1);
+      } else {
+        const err = expensesResult.reason;
+        setError(
+          err instanceof ApiError ? err.message : t("loadError"),
+        );
+      }
+
+      if (eventsResult.status === "fulfilled" && eventsResult.value) {
+        setEvents(eventsResult.value);
+      }
+
+      setIsLoading(false);
+    }
+
+    void loadInitialData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchExpenses, fetchEvents, t]);
 
   const filteredItems = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();

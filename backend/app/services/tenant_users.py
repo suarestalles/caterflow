@@ -2,7 +2,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from psycopg import IntegrityError
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
@@ -180,6 +180,13 @@ def update_member_role(
     )
 
     if (
+        membership.user_id == current_user_id
+        and current_role.name == "Owner"
+        and new_role.name != "Owner"
+    ):
+        raise TenantUserConflictError("An Owner cannot change their own role.")
+
+    if (
         current_role.name == "Owner"
         and new_role.name != "Owner"
         and repository.count_other_owners(
@@ -235,6 +242,9 @@ def remove_member(
         actor_role,
         target_role=current_role,
     )
+
+    if membership.user_id == current_user_id and current_role.name == "Owner":
+        raise TenantUserConflictError("An Owner cannot remove their own membership.")
 
     if (
         current_role.name == "Owner"

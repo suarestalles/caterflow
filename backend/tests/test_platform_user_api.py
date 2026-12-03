@@ -2,6 +2,7 @@ from collections.abc import Generator
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from app.api.v1.deps import (
     PlatformAdminContext,
@@ -9,7 +10,10 @@ from app.api.v1.deps import (
 )
 from app.db.session import get_db
 from app.main import app
+from app.models.membership import Membership
+from app.models.membership_role import MembershipRole
 from app.models.platform_admin import PlatformAdmin
+from app.models.role import Role
 
 
 @pytest.fixture
@@ -167,6 +171,7 @@ def test_create_user_api_rejects_duplicate_email(
 def test_update_user_api_replaces_tenant_memberships(
     platform_api_client_factory,
     tenant_factory,
+    db_session,
 ):
     client, _ = platform_api_client_factory()
 
@@ -185,6 +190,46 @@ def test_update_user_api_replaces_tenant_memberships(
             },
         )
 
+        second_owner_response = client.post(
+            "/api/v1/platform-users/",
+            json={
+                "full_name": "Second Owner",
+                "email": "second-owner@example.com",
+                "password": "StrongPassword123!",
+                "is_platform_admin": False,
+                "tenant_ids": [str(tenant_a.id)],
+            },
+        )
+
+        assert create_response.status_code == 201
+        assert second_owner_response.status_code == 201
+
+        second_owner_id = second_owner_response.json()["id"]
+
+        second_membership = db_session.scalar(
+            select(Membership).where(
+                Membership.tenant_id == tenant_a.id,
+                Membership.user_id == second_owner_id,
+            )
+        )
+
+        owner_role = db_session.scalar(
+            select(Role).where(
+                Role.tenant_id == tenant_a.id,
+                Role.name == "Owner",
+            )
+        )
+
+        assignment = db_session.scalar(
+            select(MembershipRole).where(
+                MembershipRole.tenant_id == tenant_a.id,
+                MembershipRole.membership_id == second_membership.id,
+            )
+        )
+
+        assignment.role_id = owner_role.id
+        db_session.flush()
+
         user_id = create_response.json()["id"]
 
         update_response = client.patch(
@@ -194,7 +239,6 @@ def test_update_user_api_replaces_tenant_memberships(
             },
         )
 
-    assert create_response.status_code == 201
     assert update_response.status_code == 200
 
     data = update_response.json()

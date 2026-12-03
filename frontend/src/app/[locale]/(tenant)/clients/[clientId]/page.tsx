@@ -25,15 +25,16 @@ export default function ClientDetailsPage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [error, setError] = useState("");
 
+  const fetchClient = useCallback(async () => {
+    return apiRequest<Client>(`clients/${clientId}`);
+  }, [clientId]);
+
   const loadClient = useCallback(async () => {
     setIsLoading(true);
     setError("");
 
     try {
-      const response = await apiRequest<Client>(
-        `clients/${clientId}`,
-      );
-
+      const response = await fetchClient();
       setClient(response);
     } catch (err) {
       setError(
@@ -44,11 +45,39 @@ export default function ClientDetailsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [clientId, t]);
+  }, [fetchClient, t]);
 
   useEffect(() => {
-    void loadClient();
-  }, [loadClient]);
+    let cancelled = false;
+
+    async function loadInitialClient() {
+      try {
+        const response = await fetchClient();
+
+        if (!cancelled) {
+          setClient(response);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof ApiError
+              ? err.message
+              : t("detailsLoadError"),
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadInitialClient();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchClient, t]);
 
   function handleClientUpdated(updatedClient: Client) {
     setClient(updatedClient);
@@ -100,7 +129,11 @@ export default function ClientDetailsPage() {
 
           <button
             type="button"
-            onClick={() => void loadClient()}
+            onClick={() => {
+              setIsLoading(true);
+              setError("");
+              void loadClient();
+            }}
             className="mt-5 inline-flex h-10 items-center gap-2 rounded-md border px-4 text-sm font-medium transition hover:bg-muted"
           >
             <RefreshCw className="size-4" />

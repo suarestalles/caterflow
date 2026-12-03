@@ -102,7 +102,7 @@ def user_factory(db_session):
 
 @pytest.fixture
 def tenant_factory(db_session):
-    """Create tenants with a default Owner role."""
+    """Create tenants with the default system roles."""
     sequence = count(1)
 
     def factory(
@@ -119,14 +119,23 @@ def tenant_factory(db_session):
         db_session.add(tenant)
         db_session.flush()
 
-        owner_role = Role(
-            tenant_id=tenant.id,
-            name="Owner",
-            description="Tenant owner",
-            is_system=True,
-        )
+        default_roles = [
+            ("Owner", "Tenant owner"),
+            ("Admin", "Tenant administrator"),
+            ("Manager", "Tenant manager"),
+            ("Member", "Tenant member"),
+        ]
 
-        db_session.add(owner_role)
+        for role_name, description in default_roles:
+            db_session.add(
+                Role(
+                    tenant_id=tenant.id,
+                    name=role_name,
+                    description=description,
+                    is_system=True,
+                )
+            )
+
         db_session.flush()
 
         return tenant

@@ -109,10 +109,7 @@ export default function QuotesPage() {
 
   const [quoteToAccept, setQuoteToAccept] = useState<Quote | null>(null);
 
-  const loadQuotes = useCallback(async () => {
-    setIsLoading(true);
-    setError("");
-
+  const fetchQuotes = useCallback(async () => {
     const params = new URLSearchParams({
       offset: String(offset),
       limit: String(PAGE_SIZE),
@@ -121,17 +118,30 @@ export default function QuotesPage() {
     if (search) params.set("search", search);
     if (status !== "all") params.set("status", status);
 
-    try {
-      const [quoteResponse, clientResponse] = await Promise.all([
-        apiRequest<ListResponse<Quote>>(`quotes/?${params.toString()}`),
-        apiRequest<ListResponse<Client>>(
-          "clients/?offset=0&limit=100&status=all",
-        ),
-      ]);
+    const [quoteResponse, clientResponse] = await Promise.all([
+      apiRequest<ListResponse<Quote>>(`quotes/?${params.toString()}`),
+      apiRequest<ListResponse<Client>>(
+        "clients/?offset=0&limit=100&status=all",
+      ),
+    ]);
 
-      setQuotes(quoteResponse.items);
-      setTotal(quoteResponse.total);
-      setClients(clientResponse.items);
+    return {
+      quotes: quoteResponse.items,
+      total: quoteResponse.total,
+      clients: clientResponse.items,
+    };
+  }, [offset, search, status]);
+
+  const loadQuotes = useCallback(async () => {
+    setIsLoading(true);
+    setError("");
+
+    try {
+      const data = await fetchQuotes();
+
+      setQuotes(data.quotes);
+      setTotal(data.total);
+      setClients(data.clients);
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : t("loadError"),
@@ -139,11 +149,40 @@ export default function QuotesPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [offset, search, status, t]);
+  }, [fetchQuotes, t]);
 
   useEffect(() => {
-    void loadQuotes();
-  }, [loadQuotes, reloadKey]);
+    let cancelled = false;
+
+    async function loadInitialQuotes() {
+      try {
+        const data = await fetchQuotes();
+
+        if (!cancelled) {
+          setQuotes(data.quotes);
+          setTotal(data.total);
+          setClients(data.clients);
+          setError("");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof ApiError ? err.message : t("loadError"),
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadInitialQuotes();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchQuotes, reloadKey, t]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {

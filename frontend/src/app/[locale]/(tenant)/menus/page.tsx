@@ -52,10 +52,7 @@ export default function MenusPage() {
   const [selectedMenu, setSelectedMenu] = useState<Menu | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
-  const loadMenus = useCallback(async () => {
-    setIsLoading(true);
-    setError("");
-
+  const fetchMenus = useCallback(async () => {
     const params = new URLSearchParams({
       offset: String(offset),
       limit: String(PAGE_SIZE),
@@ -64,25 +61,42 @@ export default function MenusPage() {
 
     if (search) params.set("search", search);
 
-    try {
-      const response = await apiRequest<MenuListResponse>(
-        `menus/?${params.toString()}`,
-      );
-
-      setMenus(response.items);
-      setTotal(response.total);
-    } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : t("loadError"),
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [offset, search, status, t]);
+    return apiRequest<MenuListResponse>(
+      `menus/?${params.toString()}`,
+    );
+  }, [offset, search, status]);
 
   useEffect(() => {
-    void loadMenus();
-  }, [loadMenus, reloadKey]);
+    let cancelled = false;
+
+    async function loadInitialMenus() {
+      try {
+        const response = await fetchMenus();
+
+        if (!cancelled) {
+          setMenus(response.items);
+          setTotal(response.total);
+          setError("");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof ApiError ? err.message : t("loadError"),
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadInitialMenus();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchMenus, t, reloadKey]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {

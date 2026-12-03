@@ -36,13 +36,22 @@ def assign_owner_role(db_session, tenant, user):
         )
     )
 
-    db_session.add(
-        MembershipRole(
+    assignment = db_session.scalar(
+        select(MembershipRole).where(
+            MembershipRole.tenant_id == tenant.id,
+            MembershipRole.membership_id == membership.id,
+        )
+    )
+
+    if assignment is None:
+        assignment = MembershipRole(
             tenant_id=tenant.id,
             membership_id=membership.id,
             role_id=owner_role.id,
         )
-    )
+        db_session.add(assignment)
+    else:
+        assignment.role_id = owner_role.id
 
     db_session.flush()
     return membership
@@ -110,6 +119,23 @@ def test_update_user_replaces_tenant_memberships(
         password="StrongPassword123!",
         is_platform_admin=False,
         tenant_ids=[tenant_a.id],
+    )
+
+    second_owner = create_user(
+        db_session,
+        full_name="Second Owner",
+        email="second-owner@example.com",
+        password="StrongPassword123!",
+        is_platform_admin=False,
+        tenant_ids=[tenant_a.id],
+    )
+
+    second_owner_user = db_session.get(User, second_owner["id"])
+
+    assign_owner_role(
+        db_session,
+        tenant_a,
+        second_owner_user,
     )
 
     updated = update_user(
@@ -207,3 +233,47 @@ def test_deactivate_user_allows_owner_when_another_owner_exists(
 
     db_session.refresh(owner_b)
     assert owner_b.is_active is True
+
+
+def test_create_user_assigns_owner_to_first_and_member_to_next(
+    db_session,
+    tenant_factory,
+):
+    tenant = tenant_factory()
+
+    first_user = create_user(
+        db_session,
+        full_name="First User",
+        email="first-user@example.com",
+        password="StrongPassword123!",
+        is_platform_admin=False,
+        tenant_ids=[tenant.id],
+    )
+
+    second_user = create_user(
+        db_session,
+        full_name="Second User",
+        email="second-user@example.com",
+        password="StrongPassword123!",
+        is_platform_admin=False,
+        tenant_ids=[tenant.id],
+    )
+
+    def get_assigned_role(user_id):
+        membership = db_session.scalar(
+            select(Membership).where(
+                Membership.tenant_id == tenant.id,
+                Membership.user_id == user_id,
+            )
+        )
+
+        assignment = db_session.scalar(
+            select(MembershipRole).where(
+                MembershipRole.membership_id == membership.id,
+            )
+        )
+
+        return db_session.get(Role, assignment.role_id)
+
+    assert get_assigned_role(first_user["id"]).name == "Owner"
+    assert get_assigned_role(second_user["id"]).name == "Member"

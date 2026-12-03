@@ -54,10 +54,7 @@ export default function PlatformTenantsPage() {
     null,
   );
 
-  const loadTenants = useCallback(async () => {
-    setIsLoading(true);
-    setError("");
-
+    const fetchTenants = useCallback(async () => {
     const params = new URLSearchParams({
       offset: String(offset),
       limit: String(PAGE_SIZE),
@@ -69,11 +66,17 @@ export default function PlatformTenantsPage() {
       params.set("is_active", status === "active" ? "true" : "false");
     }
 
-    try {
-      const response = await apiRequest<TenantListResponse>(
-        `platform-tenants/?${params.toString()}`,
-      );
+    return apiRequest<TenantListResponse>(
+      `platform-tenants/?${params.toString()}`,
+    );
+  }, [offset, search, status]);
 
+  const loadTenants = useCallback(async () => {
+    setIsLoading(true);
+    setError("");
+
+    try {
+      const response = await fetchTenants();
       setTenants(response.items);
       setTotal(response.total);
     } catch (err) {
@@ -83,11 +86,39 @@ export default function PlatformTenantsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [offset, search, status, t]);
+  }, [fetchTenants, t]);
 
-  useEffect(() => {
-    void loadTenants();
-  }, [loadTenants]);
+    useEffect(() => {
+    let cancelled = false;
+
+    async function loadInitialTenants() {
+      try {
+        const response = await fetchTenants();
+
+        if (!cancelled) {
+          setTenants(response.items);
+          setTotal(response.total);
+          setError("");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof ApiError ? err.message : t("loadError"),
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadInitialTenants();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchTenants, t]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {

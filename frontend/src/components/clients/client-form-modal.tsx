@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Loader2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 
@@ -68,28 +68,26 @@ const inputClassName =
 
 const labelClassName = "mb-1.5 block text-sm font-medium";
 
-export function ClientFormModal({
+export function ClientFormModal(props: ClientFormModalProps) {
+  return (
+    <ClientFormModalContent
+      key={props.client?.id ?? "new"}
+      {...props}
+    />
+  );
+}
+
+function ClientFormModalContent({
   client,
   onClose,
   onSuccess,
 }: ClientFormModalProps) {
   const t = useTranslations("Clients");
 
-  const [formData, setFormData] =
-    useState<ClientFormData>(INITIAL_FORM);
+    const [formData, setFormData] = useState<ClientFormData>(() => {
+    if (!client) return INITIAL_FORM;
 
-  const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState("");
-
-  const isEditing = Boolean(client);
-
-  useEffect(() => {
-    if (!client) {
-      setFormData(INITIAL_FORM);
-      return;
-    }
-
-    setFormData({
+    return {
       client_type: client.client_type,
       name: client.name,
       contact_person: client.contact_person ?? "",
@@ -102,8 +100,13 @@ export function ClientFormModal({
       province: client.province ?? "",
       country: client.country,
       notes: client.notes ?? "",
-    });
-  }, [client]);
+    };
+  });
+
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const isEditing = Boolean(client);
 
   function updateField<K extends keyof ClientFormData>(
     field: K,

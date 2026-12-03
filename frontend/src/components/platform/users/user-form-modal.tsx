@@ -35,8 +35,18 @@ type UserFormModalProps = {
   onSuccess: (user: PlatformUser) => void;
 };
 
-export function UserFormModal({
-  open,
+export function UserFormModal(props: UserFormModalProps) {
+  if (!props.open) return null;
+
+  return (
+    <UserFormModalContent
+      key={props.user?.id ?? "new"}
+      {...props}
+    />
+  );
+}
+
+function UserFormModalContent({
   user,
   onClose,
   onSuccess,
@@ -57,20 +67,9 @@ export function UserFormModal({
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
-
-    setFullName(user?.full_name ?? "");
-    setEmail(user?.email ?? "");
-    setPassword("");
-    setIsPlatformAdmin(user?.is_platform_admin ?? false);
-    setSelectedTenantIds(user?.tenants.map((tenant) => tenant.id) ?? []);
-    setError("");
-
     let cancelled = false;
 
     async function loadTenants() {
-      setLoadingTenants(true);
-
       try {
         const response = await apiRequest<TenantListResponse>(
           "platform-tenants/?offset=0&limit=100",
@@ -95,9 +94,7 @@ export function UserFormModal({
     return () => {
       cancelled = true;
     };
-  }, [open, user, t]);
-
-  if (!open) return null;
+  }, [t]);
 
   function toggleTenant(tenantId: string) {
     setSelectedTenantIds((current) =>

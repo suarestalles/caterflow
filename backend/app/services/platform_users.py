@@ -10,6 +10,7 @@ from app.models.membership import Membership
 from app.models.membership_role import MembershipRole
 from app.models.platform_admin import PlatformAdmin
 from app.models.role import Role
+from app.models.tenant import Tenant
 from app.models.user import User
 from app.repositories import platform_users as repository
 
@@ -66,6 +67,60 @@ def _validate_tenants(
 
     if any(not tenant.is_active for tenant in tenants):
         raise PlatformUserValidationError("Cannot associate users with inactive tenants.")
+
+
+def _create_membership_with_default_role(
+    db: Session,
+    *,
+    user_id: UUID,
+    tenant_id: UUID,
+) -> Membership:
+    # Serialize membership creation for this tenant.
+    tenant = db.scalar(select(Tenant).where(Tenant.id == tenant_id).with_for_update())
+
+    if tenant is None or not tenant.is_active:
+        raise PlatformUserValidationError("Cannot associate users with an unavailable tenant.")
+
+    membership_count = (
+        db.scalar(
+            select(func.count()).select_from(Membership).where(Membership.tenant_id == tenant_id)
+        )
+        or 0
+    )
+
+    role_name = "Owner" if membership_count == 0 else "Member"
+
+    role = db.scalar(
+        select(Role).where(
+            Role.tenant_id == tenant_id,
+            Role.name == role_name,
+            Role.is_system.is_(True),
+        )
+    )
+
+    if role is None:
+        raise PlatformUserValidationError(
+            f"The tenant does not have the system role '{role_name}' configured."
+        )
+
+    membership = Membership(
+        tenant_id=tenant_id,
+        user_id=user_id,
+    )
+    db.add(membership)
+    db.flush()
+
+    db.add(
+        MembershipRole(
+            tenant_id=tenant_id,
+            membership_id=membership.id,
+            role_id=role.id,
+        )
+    )
+
+    db.flush()
+
+    return membership
 
 
 def _set_platform_admin(
@@ -149,15 +204,59 @@ def _sync_memberships(
 
     requested_ids = set(tenant_ids)
 
-    for tenant_id in requested_ids:
-        if tenant_id not in current_by_tenant:
-            db.add(
-                Membership(
-                    tenant_id=tenant_id,
-                    user_id=user.id,
+    # Create missing memberships and repair legacy memberships without roles.
+    for tenant_id in sorted(requested_ids, key=str):
+        membership = current_by_tenant.get(tenant_id)
+
+        if membership is None:
+            _create_membership_with_default_role(
+                db,
+                user_id=user.id,
+                tenant_id=tenant_id,
+            )
+            continue
+
+        existing_assignment = db.scalar(
+            select(MembershipRole.id).where(
+                MembershipRole.tenant_id == tenant_id,
+                MembershipRole.membership_id == membership.id,
+            )
+        )
+
+        if existing_assignment is None:
+            tenant = db.scalar(select(Tenant).where(Tenant.id == tenant_id).with_for_update())
+
+            membership_count = (
+                db.scalar(
+                    select(func.count())
+                    .select_from(Membership)
+                    .where(Membership.tenant_id == tenant_id)
+                )
+                or 0
+            )
+
+            role_name = "Owner" if membership_count == 1 else "Member"
+
+            role = db.scalar(
+                select(Role).where(
+                    Role.tenant_id == tenant_id,
+                    Role.name == role_name,
+                    Role.is_system.is_(True),
                 )
             )
 
+            if tenant is None or role is None:
+                raise PlatformUserValidationError("The tenant's default roles are not configured.")
+
+            db.add(
+                MembershipRole(
+                    tenant_id=tenant_id,
+                    membership_id=membership.id,
+                    role_id=role.id,
+                )
+            )
+
+    # Remove memberships no longer selected.
     for tenant_id, membership in current_by_tenant.items():
         if tenant_id not in requested_ids:
             _validate_membership_removal(db, membership)
@@ -232,12 +331,11 @@ def create_user(
 
         _set_platform_admin(db, user.id, is_platform_admin)
 
-        for tenant_id in set(tenant_ids):
-            db.add(
-                Membership(
-                    tenant_id=tenant_id,
-                    user_id=user.id,
-                )
+        for tenant_id in sorted(set(tenant_ids), key=str):
+            _create_membership_with_default_role(
+                db,
+                user_id=user.id,
+                tenant_id=tenant_id,
             )
 
         db.commit()

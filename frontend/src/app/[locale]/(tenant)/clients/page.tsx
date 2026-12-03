@@ -54,10 +54,7 @@ export default function ClientsPage() {
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
-  const loadClients = useCallback(async () => {
-    setIsLoading(true);
-    setError("");
-
+  const fetchClients = useCallback(async () => {
     const params = new URLSearchParams({
       offset: String(offset),
       limit: String(PAGE_SIZE),
@@ -66,13 +63,20 @@ export default function ClientsPage() {
 
     if (search) params.set("search", search);
 
+    return apiRequest<ClientListResponse>(
+      `clients/?${params.toString()}`,
+    );
+  }, [offset, search, status]);
+
+  const loadClients = useCallback(async () => {
+    setIsLoading(true);
+
     try {
-      const response = await apiRequest<ClientListResponse>(
-        `clients/?${params.toString()}`,
-      );
+      const response = await fetchClients();
 
       setClients(response.items);
       setTotal(response.total);
+      setError("");
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : t("loadError"),
@@ -80,24 +84,46 @@ export default function ClientsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [offset, search, status, t]);
-
-  const params = new URLSearchParams({
-    offset: String(offset),
-    limit: String(PAGE_SIZE),
-    status,
-  });
-
-  if (search) params.set("search", search);
+  }, [fetchClients, t]);
 
   useEffect(() => {
-    void loadClients();
-  }, [loadClients, reloadKey]);
+    let cancelled = false;
+
+    async function loadInitialClients() {
+      try {
+        const response = await fetchClients();
+
+        if (!cancelled) {
+          setClients(response.items);
+          setTotal(response.total);
+          setError("");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof ApiError ? err.message : t("loadError"),
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadInitialClients();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchClients, reloadKey, t]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
+      setIsLoading(true);
       setOffset(0);
       setSearch(searchInput.trim());
+      setError("");
       setSuccess("");
     }, 300);
 
@@ -105,8 +131,10 @@ export default function ClientsPage() {
   }, [searchInput]);
 
   function handleStatusChange(value: "active" | "inactive" | "all") {
+    setIsLoading(true);
     setOffset(0);
     setStatus(value);
+    setError("");
     setSuccess("");
   }
 
@@ -136,6 +164,7 @@ export default function ClientsPage() {
     setSearchInput("");
     setSearch("");
     setOffset(0);
+    setIsLoading(true);
 
     setReloadKey((current) => current + 1);
   }
@@ -163,6 +192,8 @@ export default function ClientsPage() {
 
       setSuccess(t("archivedSuccess"));
 
+      setIsLoading(true);
+
       if (clients.length === 1 && offset > 0) {
         setOffset((current) => Math.max(0, current - PAGE_SIZE));
       } else {
@@ -188,6 +219,8 @@ export default function ClientsPage() {
       });
 
       setSuccess(t("restoredSuccess"));
+
+      setIsLoading(true);
 
       if (clients.length === 1 && offset > 0) {
         setOffset((current) => Math.max(0, current - PAGE_SIZE));
@@ -243,7 +276,10 @@ export default function ClientsPage() {
 
             <button
               type="button"
-              onClick={() => void loadClients()}
+              onClick={() => {
+                setError("");
+                void loadClients();
+              }}
               disabled={isLoading}
               title={t("refresh")}
               aria-label={t("refresh")}
@@ -473,9 +509,10 @@ export default function ClientsPage() {
             <button
               type="button"
               disabled={offset === 0 || isLoading}
-              onClick={() =>
-                setOffset((value) => Math.max(0, value - PAGE_SIZE))
-              }
+              onClick={() => {
+                setIsLoading(true);
+                setOffset((value) => value + PAGE_SIZE);
+              }}
               className="rounded-md border px-3 py-2 text-sm disabled:opacity-40"
             >
               {t("previous")}

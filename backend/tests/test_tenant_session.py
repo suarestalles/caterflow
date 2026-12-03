@@ -349,3 +349,94 @@ def test_tenant_session_rejects_bulk_insert(db_session):
                     is_system=False,
                 )
             )
+
+
+def test_tenant_session_filters_tenant_registry(db_session):
+    tenant_a = Tenant(name="Tenant A")
+    tenant_b = Tenant(name="Tenant B")
+
+    db_session.add_all([tenant_a, tenant_b])
+    db_session.flush()
+
+    with create_tenant_session(
+        db_session,
+        tenant_id=tenant_a.id,
+    ) as tenant_db:
+        tenants = tenant_db.scalars(select(Tenant)).all()
+
+        assert len(tenants) == 1
+        assert tenants[0].id == tenant_a.id
+
+
+def test_tenant_session_rejects_bulk_tenant_id_update(db_session):
+    tenant_a = Tenant(name="Tenant A")
+    tenant_b = Tenant(name="Tenant B")
+
+    db_session.add_all([tenant_a, tenant_b])
+    db_session.flush()
+
+    role_a = Role(
+        tenant_id=tenant_a.id,
+        name="Role A",
+        is_system=False,
+    )
+    db_session.add(role_a)
+    db_session.flush()
+
+    with create_tenant_session(
+        db_session,
+        tenant_id=tenant_a.id,
+    ) as tenant_db:
+        with pytest.raises(
+            PermissionError,
+            match="Changing tenant ownership is not allowed.",
+        ):
+            tenant_db.execute(
+                update(Role).where(Role.id == role_a.id).values(tenant_id=tenant_b.id)
+            )
+
+    db_session.expire_all()
+
+    persisted_role = db_session.get(Role, role_a.id)
+
+    assert persisted_role.tenant_id == tenant_a.id
+
+
+def test_tenant_session_rejects_tenant_creation(db_session):
+    tenant = Tenant(name="Tenant A")
+    db_session.add(tenant)
+    db_session.flush()
+
+    with create_tenant_session(
+        db_session,
+        tenant_id=tenant.id,
+    ) as tenant_db:
+        tenant_db.add(Tenant(name="Unauthorized Tenant"))
+
+        with pytest.raises(
+            PermissionError,
+            match="Tenant records cannot be created",
+        ):
+            tenant_db.flush()
+
+
+def test_tenant_session_rejects_tenant_deletion(db_session):
+    tenant = Tenant(name="Tenant A")
+    db_session.add(tenant)
+    db_session.flush()
+
+    with create_tenant_session(
+        db_session,
+        tenant_id=tenant.id,
+    ) as tenant_db:
+        tenant_record = tenant_db.get(Tenant, tenant.id)
+
+        assert tenant_record is not None
+
+        tenant_db.delete(tenant_record)
+
+        with pytest.raises(
+            PermissionError,
+            match="Tenant records cannot be deleted",
+        ):
+            tenant_db.flush()

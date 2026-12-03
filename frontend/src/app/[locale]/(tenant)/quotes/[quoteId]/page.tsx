@@ -100,35 +100,55 @@ export default function QuoteDetailsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const loadDetails = useCallback(async () => {
-    setIsLoading(true);
-    setError("");
+  const fetchDetails = useCallback(async () => {
+    const quoteData = await apiRequest<Quote>(`quotes/${quoteId}`);
 
-    try {
-      const quoteData = await apiRequest<Quote>(`quotes/${quoteId}`);
-      setQuote(quoteData);
+    const [clientData, eventData] = await Promise.all([
+      optionalRequest<Client>(`clients/${quoteData.client_id}`),
+      quoteData.event_id
+        ? optionalRequest<Event>(`events/${quoteData.event_id}`)
+        : Promise.resolve(null),
+    ]);
 
-      const [clientData, eventData] = await Promise.all([
-        optionalRequest<Client>(`clients/${quoteData.client_id}`),
-        quoteData.event_id
-          ? optionalRequest<Event>(`events/${quoteData.event_id}`)
-          : Promise.resolve(null),
-      ]);
-
-      setClient(clientData);
-      setEvent(eventData);
-    } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : t("loadError"),
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [quoteId, t]);
+    return {
+      quote: quoteData,
+      client: clientData,
+      event: eventData,
+    };
+  }, [quoteId]);
 
   useEffect(() => {
-    void loadDetails();
-  }, [loadDetails]);
+    let cancelled = false;
+
+    async function loadInitialDetails() {
+      try {
+        const data = await fetchDetails();
+
+        if (!cancelled) {
+          setQuote(data.quote);
+          setClient(data.client);
+          setEvent(data.event);
+          setError("");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof ApiError ? err.message : t("loadError"),
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadInitialDetails();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchDetails, t]);
 
   function formatMoney(value: string | number) {
     return new Intl.NumberFormat(locale, {

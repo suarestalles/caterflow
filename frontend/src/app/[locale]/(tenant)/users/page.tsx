@@ -103,11 +103,15 @@ export default function UsersPage() {
   const [resetResult, setResetResult] = useState<TemporaryPasswordResetResponse | null>(null);
   const [resetPasswordCopied, setResetPasswordCopied] = useState(false);
 
+    const fetchRoles = useCallback(async () => {
+    return apiRequest<Role[]>("roles/");
+  }, []);
+
   const loadRoles = useCallback(async () => {
     setIsLoadingRoles(true);
 
     try {
-      const response = await apiRequest<Role[]>("roles/");
+      const response = await fetchRoles();
       setRoles(response);
 
       setInviteRoleId((current) => {
@@ -115,21 +119,20 @@ export default function UsersPage() {
           return current;
         }
 
-        return response.find((role) => role.name !== "Owner")?.id
-          ?? response[0]?.id
-          ?? "";
+        return (
+          response.find((role) => role.name !== "Owner")?.id ??
+          response[0]?.id ??
+          ""
+        );
       });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t("loadRolesError"));
     } finally {
       setIsLoadingRoles(false);
     }
-  }, [t]);
+  }, [fetchRoles, t]);
 
-  const loadUsers = useCallback(async () => {
-    setIsLoading(true);
-    setError("");
-
+    const fetchUsers = useCallback(async () => {
     const params = new URLSearchParams({
       offset: String(offset),
       limit: String(PAGE_SIZE),
@@ -137,11 +140,17 @@ export default function UsersPage() {
 
     if (search) params.set("search", search);
 
-    try {
-      const response = await apiRequest<UserListResponse>(
-        `users/?${params.toString()}`,
-      );
+    return apiRequest<UserListResponse>(
+      `users/?${params.toString()}`,
+    );
+  }, [offset, search]);
 
+  const loadUsers = useCallback(async () => {
+    setIsLoading(true);
+    setError("");
+
+    try {
+      const response = await fetchUsers();
       setUsers(response.items);
       setTotal(response.total);
     } catch (err) {
@@ -149,15 +158,74 @@ export default function UsersPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [offset, search, t]);
+  }, [fetchUsers, t]);
+
+    useEffect(() => {
+    let cancelled = false;
+
+    async function loadInitialRoles() {
+      try {
+        const response = await fetchRoles();
+
+        if (!cancelled) {
+          setRoles(response);
+          setInviteRoleId(
+            response.find((role) => role.name !== "Owner")?.id ??
+            response[0]?.id ??
+            "",
+          );
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof ApiError ? err.message : t("loadRolesError"),
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoadingRoles(false);
+        }
+      }
+    }
+
+    void loadInitialRoles();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchRoles, t]);
 
   useEffect(() => {
-    void loadRoles();
-  }, [loadRoles]);
+    let cancelled = false;
 
-  useEffect(() => {
-    void loadUsers();
-  }, [loadUsers]);
+    async function loadInitialUsers() {
+      try {
+        const response = await fetchUsers();
+
+        if (!cancelled) {
+          setUsers(response.items);
+          setTotal(response.total);
+          setError("");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof ApiError ? err.message : t("loadError"),
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadInitialUsers();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchUsers, t]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {

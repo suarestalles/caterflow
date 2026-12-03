@@ -7,7 +7,6 @@ import {
   ArrowUpRight,
   CircleDollarSign,
   Coins,
-  FileChartColumnIncreasing,
   RefreshCw,
   TrendingUp,
   Wallet,
@@ -52,14 +51,16 @@ export default function FinancesPage() {
       currency: "EUR",
     }).format(Number(value));
 
+  const fetchOverview = useCallback(async () => {
+    return apiRequest<FinancialOverview>("finance/overview");
+  }, []);
+
   const loadOverview = useCallback(async () => {
     setIsLoading(true);
     setError("");
 
     try {
-      const response = await apiRequest<FinancialOverview>(
-        "finance/overview",
-      );
+      const response = await fetchOverview();
       setOverview(response);
     } catch (err) {
       setError(
@@ -68,11 +69,38 @@ export default function FinancesPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [t]);
+  }, [fetchOverview, t]);
 
   useEffect(() => {
-    void loadOverview();
-  }, [loadOverview]);
+    let cancelled = false;
+
+    async function loadInitialOverview() {
+      try {
+        const response = await fetchOverview();
+
+        if (!cancelled) {
+          setOverview(response);
+          setError("");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof ApiError ? err.message : t("loadError"),
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadInitialOverview();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchOverview, t]);
 
   const metrics = overview
     ? [

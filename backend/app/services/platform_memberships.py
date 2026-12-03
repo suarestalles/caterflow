@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -44,14 +44,26 @@ def _response_data(row):
     }
 
 
-def _validate_tenant(db: Session, tenant_id: UUID):
-    tenant = db.scalar(select(Tenant).where(Tenant.id == tenant_id))
+def _validate_tenant(
+    db: Session,
+    tenant_id: UUID,
+    *,
+    lock: bool = False,
+):
+    statement = select(Tenant).where(Tenant.id == tenant_id)
+
+    if lock:
+        statement = statement.with_for_update()
+
+    tenant = db.scalar(statement)
 
     if tenant is None:
         raise PlatformMembershipNotFoundError("Tenant not found.")
 
     if not tenant.is_active:
         raise PlatformMembershipValidationError("Cannot manage memberships of an inactive tenant.")
+
+    return tenant
 
 
 def list_memberships(
@@ -78,33 +90,64 @@ def create_membership(
     *,
     tenant_id: UUID,
     user_id: UUID,
-    role_id: UUID,
+    role_id: UUID | None,
 ):
-    _validate_tenant(db, tenant_id)
-
-    user = repository.get_user(db, user_id)
-
-    if user is None:
-        raise PlatformMembershipNotFoundError("User not found.")
-
-    if not user.is_active:
-        raise PlatformMembershipValidationError("Cannot add an inactive user to a tenant.")
-
-    role = repository.get_role(db, tenant_id, role_id)
-
-    if role is None:
-        raise PlatformMembershipValidationError("The selected role does not belong to this tenant.")
-
-    if repository.get_existing_membership(db, tenant_id, user_id):
-        raise PlatformMembershipConflictError("This user is already a member of the tenant.")
-
-    membership = Membership(
-        tenant_id=tenant_id,
-        user_id=user_id,
-    )
-    db.add(membership)
-
     try:
+        # Lock the tenant to prevent concurrent first-member assignments.
+        _validate_tenant(db, tenant_id, lock=True)
+
+        user = repository.get_user(db, user_id)
+
+        if user is None:
+            raise PlatformMembershipNotFoundError("User not found.")
+
+        if not user.is_active:
+            raise PlatformMembershipValidationError("Cannot add an inactive user to a tenant.")
+
+        if repository.get_existing_membership(db, tenant_id, user_id):
+            raise PlatformMembershipConflictError("This user is already a member of the tenant.")
+
+        membership_count = (
+            db.scalar(
+                select(func.count())
+                .select_from(Membership)
+                .where(Membership.tenant_id == tenant_id)
+            )
+            or 0
+        )
+
+        if membership_count == 0:
+            # The first member always becomes Owner.
+            role = db.scalar(
+                select(Role).where(
+                    Role.tenant_id == tenant_id,
+                    Role.name == "Owner",
+                    Role.is_system.is_(True),
+                )
+            )
+
+            if role is None:
+                raise PlatformMembershipValidationError(
+                    "The tenant does not have an Owner role configured."
+                )
+        else:
+            if role_id is None:
+                raise PlatformMembershipValidationError(
+                    "A role must be selected for additional members."
+                )
+
+            role = repository.get_role(db, tenant_id, role_id)
+
+            if role is None:
+                raise PlatformMembershipValidationError(
+                    "The selected role does not belong to this tenant."
+                )
+
+        membership = Membership(
+            tenant_id=tenant_id,
+            user_id=user_id,
+        )
+        db.add(membership)
         db.flush()
 
         db.add(
@@ -122,13 +165,23 @@ def create_membership(
             tenant_id,
             membership.id,
         )
+
         return _response_data(row)
+
+    except (
+        PlatformMembershipNotFoundError,
+        PlatformMembershipConflictError,
+        PlatformMembershipValidationError,
+    ):
+        db.rollback()
+        raise
 
     except IntegrityError:
         db.rollback()
         raise PlatformMembershipConflictError(
             "The membership could not be created because it already exists."
         ) from None
+
     except Exception:
         db.rollback()
         raise

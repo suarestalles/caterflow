@@ -66,12 +66,16 @@ export default function RolesPage() {
     description: "",
   });
 
+  const fetchRoles = useCallback(async () => {
+    return apiRequest<Role[]>("roles/");
+  }, []);
+
   const loadRoles = useCallback(async () => {
     setIsLoading(true);
     setError("");
 
     try {
-      const response = await apiRequest<Role[]>("roles/");
+      const response = await fetchRoles();
       setRoles(response);
     } catch (err) {
       setError(
@@ -80,11 +84,38 @@ export default function RolesPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [t]);
+  }, [fetchRoles, t]);
 
   useEffect(() => {
-    void loadRoles();
-  }, [loadRoles]);
+    let cancelled = false;
+
+    async function loadInitialRoles() {
+      try {
+        const response = await fetchRoles();
+
+        if (!cancelled) {
+          setRoles(response);
+          setError("");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof ApiError ? err.message : t("loadError"),
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadInitialRoles();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchRoles, t]);
 
   function openCreateModal() {
     setEditingRole(null);
