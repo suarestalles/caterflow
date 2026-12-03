@@ -25,7 +25,13 @@ export function AppShell({ children }: AppShellProps) {
               : "pointer-events-none w-0 -translate-x-4 opacity-0"
           }`}
         >
-          <Sidebar onNavigate={() => setSidebarVisible(false)} />
+          <Sidebar
+            onNavigate={() => {
+              if (window.innerWidth < 768) {
+                setSidebarVisible(false);
+              }
+            }}
+          />
         </aside>
 
         <div

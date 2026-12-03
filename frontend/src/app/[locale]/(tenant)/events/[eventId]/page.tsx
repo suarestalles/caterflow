@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import {
   ArrowLeft,
   CalendarDays,
+  CheckCircle,
   Clock3,
   ExternalLink,
   Loader2,
@@ -16,12 +17,15 @@ import {
   BriefcaseBusiness,
   Receipt,
   UserRound,
+  CheckCircle2,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
 import { AppShell } from "@/components/layout/app-shell";
 import { apiRequest, ApiError } from "@/lib/api/client";
 import { Link } from "@/i18n/navigation";
+import { PaymentScheduleForm } from "@/components/finances/payment-schedule-form";
+import { PaymentRegistrationForm } from "@/components/finances/payment-registration-form";
 
 type EventStatus =
   | "draft"
@@ -1025,40 +1029,81 @@ export default function EventDetailsPage() {
                     <table className="w-full text-left text-sm">
                       <thead>
                         <tr className="border-b text-muted-foreground">
-                          <th className="px-3 py-3 font-medium">{t("installment")}</th>
-                          <th className="px-3 py-3 font-medium">{t("dueDate")}</th>
-                          <th className="px-3 py-3 font-medium">{t("installmentStatus")}</th>
-                          <th className="px-3 py-3 text-right font-medium">{t("amount")}</th>
+                            <th className="px-3 py-3 font-medium">{t("installment")}</th>
+                            <th className="px-3 py-3 font-medium">{t("dueDate")}</th>
+                            <th className="px-3 py-3 font-medium">{t("installmentStatus")}</th>
+                            <th className="px-3 py-3 text-right font-medium">{t("amount")}</th>
+                            <th className="px-3 py-3 text-right font-medium">{t("actions")}</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {schedule.installments.map((installment) => (
-                          <tr key={installment.id} className="border-b last:border-0">
-                            <td className="px-3 py-3">
-                              {t("installmentNumber", {
-                                number: installment.installment_number,
-                              })}
-                            </td>
-                            <td className="px-3 py-3">
-                              {formatDateOnly(installment.due_date)}
-                            </td>
-                            <td className="px-3 py-3">
-                              {t(`installmentStatuses.${installment.status}`)}
-                            </td>
-                            <td className="px-3 py-3 text-right font-medium tabular-nums">
-                              {formatMoney(installment.amount, schedule.currency)}
-                            </td>
-                          </tr>
-                        ))}
+                        {schedule.installments.map((installment) => {
+                            const installmentPaid = (payments ?? [])
+                                .filter((payment) => payment.installment_id === installment.id)
+                                .reduce((total, payment) => total + Number(payment.amount), 0);
+
+                            const outstandingAmount = Math.max(
+                                0,
+                                Number(installment.amount) - installmentPaid,
+                            );
+
+                            return (
+                                <tr key={installment.id} className="border-b last:border-0">
+                                    <td className="px-3 py-3">
+                                        {t("installmentNumber", {
+                                        number: installment.installment_number,
+                                        })}
+                                    </td>
+
+                                    <td className="px-3 py-3">
+                                        {formatDateOnly(installment.due_date)}
+                                    </td>
+
+                                    <td className="px-3 py-3">
+                                        {t(`installmentStatuses.${installment.status}`)}
+                                    </td>
+
+                                    <td className="px-3 py-3 text-right font-medium tabular-nums">
+                                        {formatMoney(installment.amount, schedule.currency)}
+                                    </td>
+
+                                    <td className="px-3 py-3 text-right">
+                                        {installment.status !== "cancelled" &&
+                                        installment.status !== "paid" && (
+                                            <PaymentRegistrationForm
+                                                installmentId={installment.id}
+                                                outstandingAmount={outstandingAmount}
+                                                currency={schedule.currency}
+                                                onCreated={() => setReloadKey((value) => value + 1)}
+                                            />
+                                        )}
+                                        {installment.status === "paid" &&
+                                            <div className="flex justify-end gap-2" >
+                                                <CheckCircle2/>
+                                                <span>{t("installmentStatuses.paid")}</span>
+                                            </div>
+                                        }
+                                    </td>
+                                </tr>
+                            );
+                        })}
                       </tbody>
                     </table>
                   </div>
                 )}
               </>
+            ) : quote?.status === "accepted" ? (
+            <PaymentScheduleForm
+                eventId={event.id}
+                quoteId={quote.id}
+                quoteTotal={quote.total_amount}
+                quoteTerms={quote.terms}
+                onCreated={() => setReloadKey((value) => value + 1)}
+            />
             ) : (
-              <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
                 {t("noPaymentSchedule")}
-              </p>
+            </p>
             )}
           </section>
 

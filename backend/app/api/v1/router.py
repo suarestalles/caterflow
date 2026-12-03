@@ -10,6 +10,8 @@ from app.api.v1.endpoints import (
     expenses,
     expense_payments,
     financial_audit_logs,
+    financial_overview,
+    financial_receivables,
     health,
     menus,
     quotes,
@@ -33,6 +35,8 @@ api_router.include_router(event_staff_assignments.router, prefix="/event-staff-a
 api_router.include_router(expenses.router, prefix="/expenses")
 api_router.include_router(expense_payments.router, prefix="/expense-payments")
 api_router.include_router(financial_audit_logs.router, prefix="/financial-audit-logs")
+api_router.include_router(financial_overview.router, prefix="/finance")
+api_router.include_router(financial_receivables.router, prefix="/finance")
 api_router.include_router(health.router, prefix="/health")
 api_router.include_router(menus.router, prefix="/menus")
 api_router.include_router(quotes.router, prefix="/quotes")
