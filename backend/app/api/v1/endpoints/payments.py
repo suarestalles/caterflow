@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
@@ -148,6 +147,7 @@ def list_event_payments(
         db=db,
         event_id=event_id,
     )
+
 
 @router.get(
     "/{payment_id}",

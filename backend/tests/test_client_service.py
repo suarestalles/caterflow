@@ -427,6 +427,7 @@ def test_archive_already_archived_client_fails(db_session):
                 client_id=client.id,
             )
 
+
 # ============================================================
 # RESTORE CLIENT
 # ============================================================

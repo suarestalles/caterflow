@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
@@ -18,7 +17,6 @@ from app.schemas.expense_payment import (
 )
 from app.services import expense_payments as payment_service
 
-
 router = APIRouter(tags=["Expense Payments"])
 
 
@@ -26,13 +24,7 @@ router = APIRouter(tags=["Expense Payments"])
     "/",
     response_model=ExpensePaymentRead,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[
-        Depends(
-            require_permission(
-                PermissionCode.FINANCE_EXPENSES_MANAGE
-            )
-        )
-    ],
+    dependencies=[Depends(require_permission(PermissionCode.FINANCE_EXPENSES_MANAGE))],
 )
 def create_expense_payment(
     data: ExpensePaymentCreate,
@@ -49,9 +41,7 @@ def create_expense_payment(
 @router.get(
     "/expenses/{expense_id}",
     response_model=list[ExpensePaymentRead],
-    dependencies=[
-        Depends(require_permission(PermissionCode.FINANCE_READ))
-    ],
+    dependencies=[Depends(require_permission(PermissionCode.FINANCE_READ))],
 )
 def list_expense_payments(
     expense_id: UUID,
@@ -63,9 +53,7 @@ def list_expense_payments(
 @router.get(
     "/expenses/{expense_id}/balance",
     response_model=ExpenseBalanceRead,
-    dependencies=[
-        Depends(require_permission(PermissionCode.FINANCE_READ))
-    ],
+    dependencies=[Depends(require_permission(PermissionCode.FINANCE_READ))],
 )
 def get_expense_payment_balance(
     expense_id: UUID,
@@ -77,9 +65,7 @@ def get_expense_payment_balance(
 @router.get(
     "/{payment_id}",
     response_model=ExpensePaymentRead,
-    dependencies=[
-        Depends(require_permission(PermissionCode.FINANCE_READ))
-    ],
+    dependencies=[Depends(require_permission(PermissionCode.FINANCE_READ))],
 )
 def get_expense_payment(
     payment_id: UUID,

@@ -1,5 +1,3 @@
-
-import os
 from logging.config import fileConfig
 
 from alembic import context
@@ -22,19 +20,14 @@ def get_database_url() -> str:
 
     if arguments.get("test") == "true":
         if not settings.test_database_url:
-            raise RuntimeError(
-                "TEST_DATABASE_URL must be configured."
-            )
+            raise RuntimeError("TEST_DATABASE_URL must be configured.")
 
         from sqlalchemy.engine import make_url
 
         database = make_url(settings.test_database_url).database
 
         if database != "caterflow_test":
-            raise RuntimeError(
-                "Alembic test migrations can only run "
-                "against 'caterflow_test'."
-            )
+            raise RuntimeError("Alembic test migrations can only run against 'caterflow_test'.")
 
         return settings.test_database_url
 

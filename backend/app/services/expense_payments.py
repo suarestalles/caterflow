@@ -1,5 +1,3 @@
-
-from decimal import Decimal
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -20,11 +18,7 @@ def create(
     recorded_by_user_id: UUID,
 ) -> ExpensePayment:
     try:
-        stmt = (
-            select(Expense)
-            .where(Expense.id == data.expense_id)
-            .with_for_update()
-        )
+        stmt = select(Expense).where(Expense.id == data.expense_id).with_for_update()
         expense = db.scalar(stmt)
 
         if expense is None:

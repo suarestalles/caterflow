@@ -1,8 +1,7 @@
-
 from uuid import uuid4
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -78,9 +77,7 @@ def assign_permissions(
 
     for permission_code in permission_codes:
         code = permission_code.value
-        permission = db_session.scalar(
-            select(Permission).where(Permission.code == code)
-        )
+        permission = db_session.scalar(select(Permission).where(Permission.code == code))
 
         if permission is None:
             permission = Permission(
@@ -588,9 +585,7 @@ def test_archive_product_returns_200(db_session, api_client):
     )
 
     with client:
-        response = client.post(
-            f"/api/v1/products/{product.id}/archive"
-        )
+        response = client.post(f"/api/v1/products/{product.id}/archive")
 
     assert response.status_code == 200
     assert response.json()["is_active"] is False
@@ -600,9 +595,7 @@ def test_archive_product_not_found_returns_404(api_client):
     client, _, _ = api_client
 
     with client:
-        response = client.post(
-            f"/api/v1/products/{uuid4()}/archive"
-        )
+        response = client.post(f"/api/v1/products/{uuid4()}/archive")
 
     assert response.status_code == 404
 
@@ -618,9 +611,7 @@ def test_archive_product_without_permission_returns_403(
 
     try:
         with client:
-            response = client.post(
-                f"/api/v1/products/{product.id}/archive"
-            )
+            response = client.post(f"/api/v1/products/{product.id}/archive")
 
         assert response.status_code == 403
     finally:
@@ -678,10 +669,7 @@ def test_list_products_filters_by_status(
         )
 
     assert response.status_code == 200
-    assert sorted(
-        item["name"] for item in response.json()["items"]
-    ) == sorted(expected_names)
-
+    assert sorted(item["name"] for item in response.json()["items"]) == sorted(expected_names)
 
 
 def test_restore_product_returns_200(
@@ -699,9 +687,7 @@ def test_restore_product_returns_200(
 
     try:
         with client:
-            response = client.post(
-                f"/api/v1/products/{product.id}/restore"
-            )
+            response = client.post(f"/api/v1/products/{product.id}/restore")
 
         assert response.status_code == 200
         assert response.json()["is_active"] is True
@@ -724,14 +710,11 @@ def test_restore_already_active_product_returns_409(
 
     try:
         with client:
-            response = client.post(
-                f"/api/v1/products/{product.id}/restore"
-            )
+            response = client.post(f"/api/v1/products/{product.id}/restore")
 
         assert response.status_code == 409
     finally:
         app.dependency_overrides.clear()
-
 
 
 def test_restore_product_without_permission_returns_403(
@@ -749,9 +732,7 @@ def test_restore_product_without_permission_returns_403(
 
     try:
         with client:
-            response = client.post(
-                f"/api/v1/products/{product.id}/restore"
-            )
+            response = client.post(f"/api/v1/products/{product.id}/restore")
 
         assert response.status_code == 403
     finally:

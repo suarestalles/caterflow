@@ -1,9 +1,13 @@
+from decimal import Decimal
 from enum import StrEnum
+from uuid import UUID
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     ForeignKeyConstraint,
     Index,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -11,13 +15,9 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from decimal import Decimal
-from uuid import UUID
-
-from sqlalchemy import Boolean, Numeric
-
 from app.models.abstract import Abstract
 from app.models.tenant_scoped import TenantScoped
+
 
 class ProductType(StrEnum):
     PRODUCT = "product"
@@ -57,8 +57,7 @@ class Product(Abstract, TenantScoped):
             name="ck_products_type",
         ),
         CheckConstraint(
-            "unit IN ('unit', 'kg', 'g', 'l', 'ml', 'package', "
-            "'person', 'hour', 'day', 'service')",
+            "unit IN ('unit', 'kg', 'g', 'l', 'ml', 'package', 'person', 'hour', 'day', 'service')",
             name="ck_products_unit",
         ),
         CheckConstraint(

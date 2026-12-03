@@ -1,4 +1,3 @@
-
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -36,7 +35,6 @@ class ExpenseCreate(ExpenseBase):
     pass
 
 
-
 class ExpenseUpdate(BaseModel):
     event_id: UUID | None = None
     category: ExpenseCategory | None = None
@@ -71,7 +69,6 @@ class ExpenseUpdate(BaseModel):
             raise ValueError("At least one field must be provided")
 
         return self
-
 
 
 class ExpenseRead(ExpenseBase):

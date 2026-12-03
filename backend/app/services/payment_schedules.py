@@ -1,5 +1,4 @@
-
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -19,7 +18,6 @@ from app.repositories import (
     payment_schedules,
 )
 from app.schemas.payment_schedule import PaymentScheduleCreate
-
 
 CENT = Decimal("0.01")
 
@@ -43,9 +41,7 @@ def _calculate_installment_amounts(
                 amount = remaining
             else:
                 amount = (
-                    data.total_amount
-                    * (installment.percentage or Decimal("0"))
-                    / Decimal("100")
+                    data.total_amount * (installment.percentage or Decimal("0")) / Decimal("100")
                 ).quantize(CENT, rounding=ROUND_HALF_UP)
         else:
             amount = installment.amount or Decimal("0")
@@ -73,11 +69,7 @@ def create_payment_schedule(
     data: PaymentScheduleCreate,
 ) -> PaymentSchedule:
     try:
-        event = db.scalar(
-            select(Event)
-            .where(Event.id == data.event_id)
-            .with_for_update()
-        )
+        event = db.scalar(select(Event).where(Event.id == data.event_id).with_for_update())
 
         if event is None:
             raise HTTPException(
@@ -85,11 +77,7 @@ def create_payment_schedule(
                 detail="Event not found.",
             )
 
-        quote = db.scalar(
-            select(Quote)
-            .where(Quote.id == data.quote_id)
-            .with_for_update()
-        )
+        quote = db.scalar(select(Quote).where(Quote.id == data.quote_id).with_for_update())
 
         if quote is None:
             raise HTTPException(
@@ -111,11 +99,9 @@ def create_payment_schedule(
                 detail="Only accepted quotes can have a payment schedule.",
             )
 
-        existing_event_schedule = (
-            payment_schedules.get_by_event_id(
-                db,
-                event.id,
-            )
+        existing_event_schedule = payment_schedules.get_by_event_id(
+            db,
+            event.id,
         )
 
         if existing_event_schedule is not None:
@@ -124,11 +110,9 @@ def create_payment_schedule(
                 detail="A payment schedule already exists for this event.",
             )
 
-        existing_quote_schedule = (
-            payment_schedules.get_by_quote_id(
-                db,
-                quote.id,
-            )
+        existing_quote_schedule = payment_schedules.get_by_quote_id(
+            db,
+            quote.id,
         )
 
         if existing_quote_schedule is not None:

@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -64,24 +63,19 @@ def list_memberships(
         )
         .join(
             Role,
-            (Role.id == MembershipRole.role_id)
-            & (Role.tenant_id == tenant_id),
+            (Role.id == MembershipRole.role_id) & (Role.tenant_id == tenant_id),
         )
         .where(Membership.tenant_id == tenant_id)
     )
 
-    total = db.scalar(
-        select(func.count()).select_from(
-            statement.with_only_columns(Membership.id).subquery()
+    total = (
+        db.scalar(
+            select(func.count()).select_from(statement.with_only_columns(Membership.id).subquery())
         )
-    ) or 0
+        or 0
+    )
 
-    rows = db.execute(
-        statement
-        .order_by(User.full_name)
-        .offset(offset)
-        .limit(limit)
-    ).all()
+    rows = db.execute(statement.order_by(User.full_name).offset(offset).limit(limit)).all()
 
     return rows, total
 
@@ -101,8 +95,7 @@ def get_membership_details(
         )
         .join(
             Role,
-            (Role.id == MembershipRole.role_id)
-            & (Role.tenant_id == tenant_id),
+            (Role.id == MembershipRole.role_id) & (Role.tenant_id == tenant_id),
         )
         .where(
             Membership.id == membership_id,
@@ -145,15 +138,10 @@ def count_other_owners(
 
     return db.scalar(statement) or 0
 
+
 def get_tenant(db: TenantSession, tenant_id: UUID) -> Tenant | None:
-    return db.scalar(
-        select(Tenant).where(Tenant.id == tenant_id)
-    )
+    return db.scalar(select(Tenant).where(Tenant.id == tenant_id))
 
 
 def list_tenant_roles(db: TenantSession, tenant_id: UUID) -> list[Role]:
-    return db.scalars(
-        select(Role)
-        .where(Role.tenant_id == tenant_id)
-        .order_by(Role.name)
-    ).all()
+    return db.scalars(select(Role).where(Role.tenant_id == tenant_id).order_by(Role.name)).all()

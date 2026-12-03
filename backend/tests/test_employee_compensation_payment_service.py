@@ -1,4 +1,3 @@
-
 from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import uuid4
@@ -9,9 +8,6 @@ from fastapi import HTTPException
 from app.db.tenant_session import TenantSession
 from app.models.client import Client
 from app.models.employee import Employee
-from app.models.employee_compensation_payment import (
-    EmployeeCompensationPayment,
-)
 from app.models.event import Event
 from app.models.event_staff_assignment import EventStaffAssignment
 from app.models.payment import PaymentMethod

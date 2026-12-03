@@ -1,4 +1,4 @@
-
+from datetime import UTC
 from uuid import uuid4
 
 from sqlalchemy.orm import Session
@@ -6,9 +6,9 @@ from sqlalchemy.orm import Session
 from app.db.tenant_session import TenantSession
 from app.models.client import Client
 from app.models.quote import Quote
+from app.models.quote_item import QuoteItem
 from app.models.tenant import Tenant
 from app.repositories import quotes as quote_repository
-from app.models.quote_item import QuoteItem
 
 
 def create_tenant_session(db_session: Session, tenant_id):
@@ -58,10 +58,7 @@ def create_persisted_quote(db, client_id, **overrides):
 
     quote = Quote(
         **data,
-        items=[
-            QuoteItem(**item)
-            for item in items_data
-        ],
+        items=[QuoteItem(**item) for item in items_data],
     )
 
     db.add(quote)
@@ -331,10 +328,10 @@ def test_update_quote_updates_fields(db_session):
         db.close()
 
 
-
 def test_duplicate_quote_does_not_copy_event_id(db_session):
+    from datetime import datetime
+
     from app.models.event import Event
-    from datetime import datetime, timezone
 
     tenant, client = create_tenant_and_client(db_session)
     db = create_tenant_session(db_session, tenant.id)
@@ -344,8 +341,8 @@ def test_duplicate_quote_does_not_copy_event_id(db_session):
             tenant_id=tenant.id,
             client_id=client.id,
             name="Original Event",
-            starts_at=datetime(2027, 1, 15, 10, tzinfo=timezone.utc),
-            ends_at=datetime(2027, 1, 15, 18, tzinfo=timezone.utc),
+            starts_at=datetime(2027, 1, 15, 10, tzinfo=UTC),
+            ends_at=datetime(2027, 1, 15, 18, tzinfo=UTC),
             guest_count=100,
             status="draft",
         )

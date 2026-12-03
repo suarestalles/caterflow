@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from decimal import Decimal
 from uuid import uuid4
@@ -52,6 +51,7 @@ def create_tenant_and_client(db_session: Session):
     db_session.flush()
 
     return tenant, client
+
 
 def create_product(db_session, tenant_id, **overrides):
     data = {
@@ -298,10 +298,7 @@ def test_duplicate_quote_does_not_change_original_items(db_session):
 
     try:
         original = create_quote(db, data=quote_data(client.id))
-        original_items = [
-            (item.name, item.quantity, item.unit_price)
-            for item in original.items
-        ]
+        original_items = [(item.name, item.quantity, item.unit_price) for item in original.items]
 
         duplicated = duplicate_quote(
             db,
@@ -317,8 +314,7 @@ def test_duplicate_quote_does_not_change_original_items(db_session):
         )
 
         assert [
-            (item.name, item.quantity, item.unit_price)
-            for item in original_after.items
+            (item.name, item.quantity, item.unit_price) for item in original_after.items
         ] == original_items
     finally:
         db.close()
@@ -712,7 +708,6 @@ def test_create_quote_rejects_archived_menu(db_session):
         db.close()
 
 
-
 def test_accept_quote_creates_event_and_updates_quote(db_session):
     tenant, client = create_tenant_and_client(db_session)
     db = create_tenant_session(db_session, tenant.id)
@@ -729,12 +724,8 @@ def test_accept_quote_creates_event_and_updates_quote(db_session):
             db,
             quote_id=quote.id,
             data={
-                "starts_at": datetime.fromisoformat(
-                    "2027-01-15T10:00:00+01:00"
-                ),
-                "ends_at": datetime.fromisoformat(
-                    "2027-01-15T18:00:00+01:00"
-                ),
+                "starts_at": datetime.fromisoformat("2027-01-15T10:00:00+01:00"),
+                "ends_at": datetime.fromisoformat("2027-01-15T18:00:00+01:00"),
                 "guest_count": 100,
                 "address_line": "Calle de Ejemplo, 123",
                 "address_line_2": None,
@@ -786,12 +777,8 @@ def test_accept_quote_rejects_draft_quote(db_session):
                 db,
                 quote_id=quote.id,
                 data={
-                    "starts_at": datetime.fromisoformat(
-                        "2027-01-15T10:00:00+01:00"
-                    ),
-                    "ends_at": datetime.fromisoformat(
-                        "2027-01-15T18:00:00+01:00"
-                    ),
+                    "starts_at": datetime.fromisoformat("2027-01-15T10:00:00+01:00"),
+                    "ends_at": datetime.fromisoformat("2027-01-15T18:00:00+01:00"),
                     "guest_count": 100,
                     "address_line": "Calle de Ejemplo, 123",
                     "postal_code": "46001",
@@ -821,12 +808,8 @@ def test_accept_quote_rejects_already_converted_quote(db_session):
             db,
             quote_id=quote.id,
             data={
-                "starts_at": datetime.fromisoformat(
-                    "2027-01-15T10:00:00+01:00"
-                ),
-                "ends_at": datetime.fromisoformat(
-                    "2027-01-15T18:00:00+01:00"
-                ),
+                "starts_at": datetime.fromisoformat("2027-01-15T10:00:00+01:00"),
+                "ends_at": datetime.fromisoformat("2027-01-15T18:00:00+01:00"),
                 "guest_count": 100,
                 "address_line": "Calle de Ejemplo, 123",
                 "postal_code": "46001",
@@ -841,12 +824,8 @@ def test_accept_quote_rejects_already_converted_quote(db_session):
                 db,
                 quote_id=quote.id,
                 data={
-                    "starts_at": datetime.fromisoformat(
-                        "2027-01-15T10:00:00+01:00"
-                    ),
-                    "ends_at": datetime.fromisoformat(
-                        "2027-01-15T18:00:00+01:00"
-                    ),
+                    "starts_at": datetime.fromisoformat("2027-01-15T10:00:00+01:00"),
+                    "ends_at": datetime.fromisoformat("2027-01-15T18:00:00+01:00"),
                     "guest_count": 100,
                     "address_line": "Calle de Ejemplo, 123",
                     "postal_code": "46001",

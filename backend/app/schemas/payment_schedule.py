@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
@@ -42,52 +41,34 @@ class PaymentScheduleCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_installments(self):
-        numbers = [
-            installment.installment_number
-            for installment in self.installments
-        ]
+        numbers = [installment.installment_number for installment in self.installments]
 
         if len(numbers) != len(set(numbers)):
-            raise ValueError(
-                "Installment numbers must be unique."
-            )
+            raise ValueError("Installment numbers must be unique.")
 
-        types = {
-            installment.installment_type
-            for installment in self.installments
-        }
+        types = {installment.installment_type for installment in self.installments}
 
         if len(types) > 1:
-            raise ValueError(
-                "All installments must use the same calculation type."
-            )
+            raise ValueError("All installments must use the same calculation type.")
 
         installment_type = next(iter(types))
 
         if installment_type.value == "percentage":
             total_percentage = sum(
-                installment.percentage or Decimal("0")
-                for installment in self.installments
+                installment.percentage or Decimal("0") for installment in self.installments
             )
 
             if total_percentage != Decimal("100"):
-                raise ValueError(
-                    "Percentage installments must total 100%."
-                )
+                raise ValueError("Percentage installments must total 100%.")
 
         else:
             total_installments = sum(
-                (
-                    installment.amount or Decimal("0")
-                    for installment in self.installments
-                ),
+                (installment.amount or Decimal("0") for installment in self.installments),
                 Decimal("0"),
             )
 
             if total_installments != self.total_amount:
-                raise ValueError(
-                    "Fixed installments must equal the schedule total."
-                )
+                raise ValueError("Fixed installments must equal the schedule total.")
 
         return self
 

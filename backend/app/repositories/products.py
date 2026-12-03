@@ -40,14 +40,10 @@ def list_products(
     if is_active is not None:
         query = query.where(Product.is_active.is_(is_active))
 
-    total = db.scalar(
-        select(func.count()).select_from(query.order_by(None).subquery())
-    ) or 0
+    total = db.scalar(select(func.count()).select_from(query.order_by(None).subquery())) or 0
 
     products = db.scalars(
-        query.order_by(Product.name.asc(), Product.id.asc())
-        .offset(offset)
-        .limit(limit)
+        query.order_by(Product.name.asc(), Product.id.asc()).offset(offset).limit(limit)
     ).all()
 
     return list(products), total

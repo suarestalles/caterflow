@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from sqlalchemy import func, or_, select
@@ -27,8 +26,7 @@ def list_members(
         )
         .join(
             Role,
-            (Role.id == MembershipRole.role_id)
-            & (Role.tenant_id == Membership.tenant_id),
+            (Role.id == MembershipRole.role_id) & (Role.tenant_id == Membership.tenant_id),
         )
     )
 
@@ -42,39 +40,40 @@ def list_members(
             )
         )
 
-    total = db.scalar(
-        select(func.count(func.distinct(Membership.id)))
-        .select_from(Membership)
-        .join(User, User.id == Membership.user_id)
-        .join(
-            MembershipRole,
-            (MembershipRole.membership_id == Membership.id)
-            & (MembershipRole.tenant_id == Membership.tenant_id),
+    total = (
+        db.scalar(
+            select(func.count(func.distinct(Membership.id)))
+            .select_from(Membership)
+            .join(User, User.id == Membership.user_id)
+            .join(
+                MembershipRole,
+                (MembershipRole.membership_id == Membership.id)
+                & (MembershipRole.tenant_id == Membership.tenant_id),
+            )
+            .join(
+                Role,
+                (Role.id == MembershipRole.role_id) & (Role.tenant_id == Membership.tenant_id),
+            )
+            .where(
+                Membership.tenant_id == db.tenant_id,
+                *(
+                    [
+                        or_(
+                            User.full_name.ilike(f"%{search.strip()}%"),
+                            User.email.ilike(f"%{search.strip()}%"),
+                            Role.name.ilike(f"%{search.strip()}%"),
+                        )
+                    ]
+                    if search
+                    else []
+                ),
+            )
         )
-        .join(
-            Role,
-            (Role.id == MembershipRole.role_id)
-            & (Role.tenant_id == Membership.tenant_id),
-        )
-        .where(
-            Membership.tenant_id == db.tenant_id,
-            *(
-                [
-                    or_(
-                        User.full_name.ilike(f"%{search.strip()}%"),
-                        User.email.ilike(f"%{search.strip()}%"),
-                        Role.name.ilike(f"%{search.strip()}%"),
-                    )
-                ]
-                if search
-                else []
-            ),
-        )
-    ) or 0
+        or 0
+    )
 
     rows = db.execute(
-        statement
-        .where(Membership.tenant_id == db.tenant_id)
+        statement.where(Membership.tenant_id == db.tenant_id)
         .order_by(User.full_name.asc())
         .offset(offset)
         .limit(limit)
@@ -109,8 +108,7 @@ def get_membership_details(
         )
         .join(
             Role,
-            (Role.id == MembershipRole.role_id)
-            & (Role.tenant_id == Membership.tenant_id),
+            (Role.id == MembershipRole.role_id) & (Role.tenant_id == Membership.tenant_id),
         )
         .where(
             Membership.id == membership_id,
@@ -129,8 +127,7 @@ def get_membership_role(
         select(MembershipRole, Role)
         .join(
             Role,
-            (Role.id == MembershipRole.role_id)
-            & (Role.tenant_id == MembershipRole.tenant_id),
+            (Role.id == MembershipRole.role_id) & (Role.tenant_id == MembershipRole.tenant_id),
         )
         .where(
             MembershipRole.membership_id == membership_id,
@@ -154,8 +151,7 @@ def get_user_membership_role(
         )
         .join(
             Role,
-            (Role.id == MembershipRole.role_id)
-            & (Role.tenant_id == MembershipRole.tenant_id),
+            (Role.id == MembershipRole.role_id) & (Role.tenant_id == MembershipRole.tenant_id),
         )
         .where(
             Membership.user_id == user_id,
@@ -186,8 +182,7 @@ def count_other_owners(
         select(func.count(func.distinct(MembershipRole.membership_id)))
         .join(
             Role,
-            (Role.id == MembershipRole.role_id)
-            & (Role.tenant_id == MembershipRole.tenant_id),
+            (Role.id == MembershipRole.role_id) & (Role.tenant_id == MembershipRole.tenant_id),
         )
         .where(
             MembershipRole.tenant_id == db.tenant_id,
@@ -203,11 +198,7 @@ def get_user_by_email(
     db: Session,
     email: str,
 ) -> User | None:
-    return db.scalar(
-        select(User).where(
-            func.lower(User.email) == email.strip().lower()
-        )
-    )
+    return db.scalar(select(User).where(func.lower(User.email) == email.strip().lower()))
 
 
 def get_membership_by_user(

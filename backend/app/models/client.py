@@ -118,5 +118,8 @@ class Client(Abstract, TenantScoped):
     quotes = relationship(
         "Quote",
         back_populates="client",
-        primaryjoin="and_(Client.id == foreign(Quote.client_id), Client.tenant_id == Quote.tenant_id)",
+        primaryjoin="and_("
+        "Client.id == foreign(Quote.client_id),"
+        "Client.tenant_id == Quote.tenant_id"
+        ")",
     )

@@ -136,11 +136,7 @@ def create_authorization_context(db_session, tenant, email):
     db_session.add(membership)
     db_session.flush()
 
-    return AuthContext(
-        user=user,
-        tenant_id=tenant.id,
-        session_id=uuid4()
-    ), membership
+    return AuthContext(user=user, tenant_id=tenant.id, session_id=uuid4()), membership
 
 
 def test_get_effective_permissions_returns_union_of_all_roles(db_session):

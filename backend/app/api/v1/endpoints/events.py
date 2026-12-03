@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from uuid import UUID
 
@@ -15,19 +14,19 @@ from app.schemas.event import (
     EventUpdate,
 )
 from app.schemas.event_financial_summary import EventFinancialSummaryRead
+from app.services.event_financial_summary import get_event_financial_summary
 from app.services.events import (
     EventClientNotFoundError,
     EventHasOpenStaffAssignmentsError,
     EventNotFoundError,
     InvalidEventDataError,
     cancel_event,
-    create_event,
     complete_event,
+    create_event,
     get_event,
     list_events,
     update_event,
 )
-from app.services.event_financial_summary import get_event_financial_summary
 
 router = APIRouter(tags=["Events"])
 
@@ -115,9 +114,7 @@ def list_events_endpoint(
 @router.get(
     "/{event_id}/financial-summary",
     response_model=EventFinancialSummaryRead,
-    dependencies=[
-        Depends(require_permission(PermissionCode.FINANCE_READ))
-    ],
+    dependencies=[Depends(require_permission(PermissionCode.FINANCE_READ))],
 )
 def get_event_financial_summary_endpoint(
     event_id: UUID,
@@ -182,12 +179,11 @@ def cancel_event_endpoint(
     except (EventNotFoundError, InvalidEventDataError) as error:
         _handle_event_error(error)
 
+
 @router.post(
     "/{event_id}/complete",
     response_model=EventResponse,
-    dependencies=[
-        Depends(require_permission(PermissionCode.EVENTS_UPDATE))
-    ],
+    dependencies=[Depends(require_permission(PermissionCode.EVENTS_UPDATE))],
 )
 def complete_event_endpoint(
     event_id: UUID,

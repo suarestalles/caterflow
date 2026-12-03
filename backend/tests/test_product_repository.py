@@ -1,4 +1,3 @@
-
 from app.db.tenant_session import TenantSession
 from app.models.product import Product, ProductType
 from app.models.product_category import ProductCategory

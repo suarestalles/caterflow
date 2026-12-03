@@ -1,13 +1,11 @@
-
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 import pytest
 
 from app.db.tenant_session import TenantSession
 from app.models.client import Client
-from app.models.event import Event, EventStatus
+from app.models.event import EventStatus
 from app.models.tenant import Tenant
-from app.repositories import events as event_repository
 from app.services.events import (
     EventClientNotFoundError,
     EventNotFoundError,

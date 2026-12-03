@@ -1,4 +1,3 @@
-
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -97,20 +96,13 @@ def update_employee(
     updated_data = data.copy()
 
     if not updated_data:
-        raise InvalidEmployeeDataError(
-            "At least one field must be provided."
-        )
+        raise InvalidEmployeeDataError("At least one field must be provided.")
 
     if "name" in updated_data and updated_data["name"] is None:
         raise InvalidEmployeeDataError("Employee name cannot be null.")
 
-    if (
-        "employment_type" in updated_data
-        and updated_data["employment_type"] is None
-    ):
-        raise InvalidEmployeeDataError(
-            "Employment type cannot be null."
-        )
+    if "employment_type" in updated_data and updated_data["employment_type"] is None:
+        raise InvalidEmployeeDataError("Employment type cannot be null.")
 
     try:
         employee = employee_repository.update_employee(
@@ -166,9 +158,7 @@ def restore_employee(
             raise EmployeeNotFoundError("Employee not found.")
 
         if employee.archived_at is None:
-            raise EmployeeAlreadyActiveError(
-                "Employee is already active."
-            )
+            raise EmployeeAlreadyActiveError("Employee is already active.")
 
         employee = employee_repository.restore_employee(
             db,

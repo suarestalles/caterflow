@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from sqlalchemy import select
@@ -46,17 +45,13 @@ def _response_data(row):
 
 
 def _validate_tenant(db: Session, tenant_id: UUID):
-    tenant = db.scalar(
-        select(Tenant).where(Tenant.id == tenant_id)
-    )
+    tenant = db.scalar(select(Tenant).where(Tenant.id == tenant_id))
 
     if tenant is None:
         raise PlatformMembershipNotFoundError("Tenant not found.")
 
     if not tenant.is_active:
-        raise PlatformMembershipValidationError(
-            "Cannot manage memberships of an inactive tenant."
-        )
+        raise PlatformMembershipValidationError("Cannot manage memberships of an inactive tenant.")
 
 
 def list_memberships(
@@ -93,21 +88,15 @@ def create_membership(
         raise PlatformMembershipNotFoundError("User not found.")
 
     if not user.is_active:
-        raise PlatformMembershipValidationError(
-            "Cannot add an inactive user to a tenant."
-        )
+        raise PlatformMembershipValidationError("Cannot add an inactive user to a tenant.")
 
     role = repository.get_role(db, tenant_id, role_id)
 
     if role is None:
-        raise PlatformMembershipValidationError(
-            "The selected role does not belong to this tenant."
-        )
+        raise PlatformMembershipValidationError("The selected role does not belong to this tenant.")
 
     if repository.get_existing_membership(db, tenant_id, user_id):
-        raise PlatformMembershipConflictError(
-            "This user is already a member of the tenant."
-        )
+        raise PlatformMembershipConflictError("This user is already a member of the tenant.")
 
     membership = Membership(
         tenant_id=tenant_id,
@@ -166,9 +155,7 @@ def update_membership_role(
     new_role = repository.get_role(db, tenant_id, role_id)
 
     if new_role is None:
-        raise PlatformMembershipValidationError(
-            "The selected role does not belong to this tenant."
-        )
+        raise PlatformMembershipValidationError("The selected role does not belong to this tenant.")
 
     current_assignment = repository.get_membership_role(
         db,
@@ -177,9 +164,7 @@ def update_membership_role(
     )
 
     if current_assignment is None:
-        raise PlatformMembershipNotFoundError(
-            "Membership role assignment not found."
-        )
+        raise PlatformMembershipNotFoundError("Membership role assignment not found.")
 
     if current_assignment.role_id == role_id:
         row = repository.get_membership_details(
@@ -189,9 +174,7 @@ def update_membership_role(
         )
         return _response_data(row)
 
-    current_role_name = db.scalar(
-        select(Role.name).where(Role.id == current_assignment.role_id)
-    )
+    current_role_name = db.scalar(select(Role.name).where(Role.id == current_assignment.role_id))
 
     if (
         current_role_name == "Owner"
@@ -200,11 +183,10 @@ def update_membership_role(
             db,
             tenant_id,
             membership_id,
-        ) == 0
-    ):
-        raise LastOwnerError(
-            "The tenant must have at least one Owner."
         )
+        == 0
+    ):
+        raise LastOwnerError("The tenant must have at least one Owner.")
 
     try:
         current_assignment.role_id = new_role.id
@@ -256,11 +238,10 @@ def delete_membership(
                 db,
                 tenant_id,
                 membership_id,
-            ) == 0
-        ):
-            raise LastOwnerError(
-                "The tenant must have at least one Owner."
             )
+            == 0
+        ):
+            raise LastOwnerError("The tenant must have at least one Owner.")
 
     try:
         db.delete(membership)
@@ -268,6 +249,7 @@ def delete_membership(
     except Exception:
         db.rollback()
         raise
+
 
 def list_tenant_roles(db: TenantSession, tenant_id: UUID) -> list[dict]:
     tenant = repository.get_tenant(db, tenant_id)

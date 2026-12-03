@@ -38,14 +38,10 @@ def _validate_category(db: Session, *, category_id: UUID | None) -> None:
     try:
         category = get_category(db, category_id=category_id)
     except ProductCategoryNotFoundError as exc:
-        raise InvalidProductDataError(
-            "The selected category does not exist."
-        ) from exc
+        raise InvalidProductDataError("The selected category does not exist.") from exc
 
     if not category.is_active:
-        raise InvalidProductDataError(
-            "The selected category is inactive."
-        )
+        raise InvalidProductDataError("The selected category is inactive.")
 
 
 def _validate_sku(
@@ -63,9 +59,7 @@ def _validate_sku(
         query = query.where(Product.id != exclude_id)
 
     if db.scalar(query.limit(1)) is not None:
-        raise ProductSKUAlreadyExistsError(
-            "A product with this SKU already exists."
-        )
+        raise ProductSKUAlreadyExistsError("A product with this SKU already exists.")
 
 
 def list_products(
@@ -75,7 +69,7 @@ def list_products(
     limit: int = 20,
     search: str | None = None,
     category_id: UUID | None = None,
-    product_type: ProductType | None =None,
+    product_type: ProductType | None = None,
     is_active: bool | None = True,
 ):
     return product_repository.list_products(
@@ -143,9 +137,7 @@ def update_product(
             "cost_price",
         ):
             if field in data and data[field] is None:
-                raise InvalidProductDataError(
-                    f"Product field '{field}' cannot be null."
-                )
+                raise InvalidProductDataError(f"Product field '{field}' cannot be null.")
 
         if "category_id" in data:
             _validate_category(db, category_id=data["category_id"])
@@ -180,9 +172,7 @@ def archive_product(
         product = get_product(db, product_id=product_id)
 
         if not product.is_active:
-            raise InvalidProductDataError(
-                "Product is already archived."
-            )
+            raise InvalidProductDataError("Product is already archived.")
 
         product.is_active = False
         db.flush()
@@ -209,9 +199,7 @@ def restore_product(
             raise ProductNotFoundError("Product not found.")
 
         if product.is_active:
-            raise ProductAlreadyActiveError(
-                "Product is already active."
-            )
+            raise ProductAlreadyActiveError("Product is already active.")
 
         product.is_active = True
 

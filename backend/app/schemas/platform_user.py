@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from uuid import UUID
 
@@ -36,9 +35,7 @@ class PlatformUserCreate(BaseModel):
     @model_validator(mode="after")
     def validate_access(self):
         if not self.is_platform_admin and not self.tenant_ids:
-            raise ValueError(
-                "A user must be a platform admin or belong to at least one tenant."
-            )
+            raise ValueError("A user must be a platform admin or belong to at least one tenant.")
 
         if len(self.tenant_ids) != len(set(self.tenant_ids)):
             raise ValueError("Duplicate tenant IDs are not allowed.")

@@ -1,4 +1,3 @@
-
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -131,10 +130,7 @@ def test_login_with_multiple_tenants_requires_selection(
     assert data["access_token"] is None
     assert data["refresh_token"] is None
 
-    returned_tenants = {
-        tenant["id"]: tenant["name"]
-        for tenant in data["tenants"]
-    }
+    returned_tenants = {tenant["id"]: tenant["name"] for tenant in data["tenants"]}
 
     assert returned_tenants == {
         str(tenant_a.id): "ALUA Catering",
@@ -303,9 +299,7 @@ def test_platform_login_remains_unchanged(
 ):
     user = create_user(db_session)
 
-    db_session.add(
-        PlatformAdmin(user_id=user.id)
-    )
+    db_session.add(PlatformAdmin(user_id=user.id))
     db_session.flush()
 
     response = client.post(
@@ -323,7 +317,6 @@ def test_platform_login_remains_unchanged(
     assert data["access_token"]
     assert data["refresh_token"]
     assert data["token_type"] == "bearer"
-
 
 
 def test_login_returns_access_token_with_session_id(
@@ -581,10 +574,7 @@ def test_get_session_returns_all_available_tenants(
 
     assert data["tenant"]["id"] == str(tenant_a.id)
 
-    returned_tenants = {
-        item["id"]: item["name"]
-        for item in data["available_tenants"]
-    }
+    returned_tenants = {item["id"]: item["name"] for item in data["available_tenants"]}
 
     assert returned_tenants == {
         str(tenant_a.id): "Catering Alpha",

@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 from uuid import UUID
 
@@ -22,9 +21,7 @@ def get_by_id(
     db: TenantSession,
     payment_id: UUID,
 ) -> ExpensePayment | None:
-    stmt = select(ExpensePayment).where(
-        ExpensePayment.id == payment_id
-    )
+    stmt = select(ExpensePayment).where(ExpensePayment.id == payment_id)
     return db.scalar(stmt)
 
 
@@ -53,8 +50,6 @@ def get_total_paid(
             func.sum(ExpensePayment.amount),
             Decimal("0"),
         )
-    ).where(
-        ExpensePayment.expense_id == expense_id
-    )
+    ).where(ExpensePayment.expense_id == expense_id)
 
     return db.scalar(stmt) or Decimal("0")

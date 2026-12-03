@@ -1,15 +1,10 @@
-
-from decimal import Decimal
 from uuid import uuid4
 
-import pytest
 from sqlalchemy.orm import Session
 
 from app.core.permissions import PermissionCode
 from app.models.product import Product
 from app.models.tenant import Tenant
-from tests.test_client_api import api_client_factory
-
 
 MENU_PERMISSIONS = [
     PermissionCode.MENUS_READ,
@@ -312,16 +307,12 @@ def test_restore_menu_api(
         assert create_response.status_code == 201
         menu_id = create_response.json()["id"]
 
-        archive_response = client.post(
-            f"/api/v1/menus/{menu_id}/archive"
-        )
+        archive_response = client.post(f"/api/v1/menus/{menu_id}/archive")
 
         assert archive_response.status_code == 200
         assert archive_response.json()["is_active"] is False
 
-        restore_response = client.post(
-            f"/api/v1/menus/{menu_id}/restore"
-        )
+        restore_response = client.post(f"/api/v1/menus/{menu_id}/restore")
 
     assert restore_response.status_code == 200
     assert restore_response.json()["is_active"] is True
@@ -343,9 +334,7 @@ def test_restore_active_menu_returns_409(
 
         menu_id = create_response.json()["id"]
 
-        response = client.post(
-            f"/api/v1/menus/{menu_id}/restore"
-        )
+        response = client.post(f"/api/v1/menus/{menu_id}/restore")
 
     assert response.status_code == 409
 
@@ -356,8 +345,6 @@ def test_restore_menu_returns_404_for_missing_menu(
     client, _, _ = api_client_factory(MENU_PERMISSIONS)
 
     with client:
-        response = client.post(
-            f"/api/v1/menus/{uuid4()}/restore"
-        )
+        response = client.post(f"/api/v1/menus/{uuid4()}/restore")
 
     assert response.status_code == 404

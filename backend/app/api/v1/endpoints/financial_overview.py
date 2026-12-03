@@ -1,4 +1,3 @@
-
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -11,9 +10,7 @@ from app.core.permissions import PermissionCode
 from app.db.tenant_session import TenantSession
 from app.schemas.financial_overview import FinancialOverviewRead
 from app.schemas.financial_report import FinancialReportRead
-from app.services import financial_overview
-from app.services import financial_reports
-
+from app.services import financial_overview, financial_reports
 
 router = APIRouter(tags=["Financial Overview"])
 

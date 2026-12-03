@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
@@ -165,9 +164,6 @@ class Event(Abstract, TenantScoped):
         "Expense",
         back_populates="event",
         primaryjoin=(
-            "and_("
-            "Event.id == foreign(Expense.event_id), "
-            "Event.tenant_id == Expense.tenant_id"
-            ")"
+            "and_(Event.id == foreign(Expense.event_id), Event.tenant_id == Expense.tenant_id)"
         ),
     )

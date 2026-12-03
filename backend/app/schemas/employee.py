@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -66,19 +65,11 @@ class EmployeeBase(BaseModel):
 
     @model_validator(mode="after")
     def validate_default_compensation(self):
-        if (
-            self.default_compensation_type is None
-            and self.default_compensation_rate is None
-        ):
+        if self.default_compensation_type is None and self.default_compensation_rate is None:
             return self
 
-        if (
-            self.default_compensation_type is None
-            or self.default_compensation_rate is None
-        ):
-            raise ValueError(
-                "Default compensation type and rate must be provided together."
-            )
+        if self.default_compensation_type is None or self.default_compensation_rate is None:
+            raise ValueError("Default compensation type and rate must be provided together.")
 
         return self
 
@@ -130,27 +121,17 @@ class EmployeeUpdate(BaseModel):
             "default_compensation_rate",
         }
 
-        provided_compensation_fields = (
-            compensation_fields & self.model_fields_set
-        )
+        provided_compensation_fields = compensation_fields & self.model_fields_set
 
-        if provided_compensation_fields and (
-            provided_compensation_fields != compensation_fields
-        ):
-            raise ValueError(
-                "Default compensation type and rate must be updated together."
-            )
+        if provided_compensation_fields and (provided_compensation_fields != compensation_fields):
+            raise ValueError("Default compensation type and rate must be updated together.")
 
         if (
-            self.default_compensation_type is not None
-            and self.default_compensation_rate is None
+            self.default_compensation_type is not None and self.default_compensation_rate is None
         ) or (
-            self.default_compensation_type is None
-            and self.default_compensation_rate is not None
+            self.default_compensation_type is None and self.default_compensation_rate is not None
         ):
-            raise ValueError(
-                "Default compensation type and rate must be provided together."
-            )
+            raise ValueError("Default compensation type and rate must be provided together.")
 
         return self
 

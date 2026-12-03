@@ -1,7 +1,6 @@
-
 from datetime import date, datetime
-from zoneinfo import ZoneInfo
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import case, func, literal, select
 
@@ -22,7 +21,6 @@ from app.models.payment_schedule import (
     PaymentScheduleStatus,
 )
 from app.models.quote import Quote
-
 
 ZERO = Decimal("0.00")
 
@@ -63,12 +61,8 @@ def list_receivables(
 
     discount_totals = (
         select(
-            EventFinancialAdjustmentAllocation.installment_id.label(
-                "installment_id"
-            ),
-            func.sum(
-                EventFinancialAdjustmentAllocation.allocated_amount
-            ).label("discount_amount"),
+            EventFinancialAdjustmentAllocation.installment_id.label("installment_id"),
+            func.sum(EventFinancialAdjustmentAllocation.allocated_amount).label("discount_amount"),
         )
         .group_by(EventFinancialAdjustmentAllocation.installment_id)
         .subquery()
@@ -111,9 +105,7 @@ def list_receivables(
             Quote.id.label("quote_id"),
             Quote.quote_number.label("quote_number"),
             Client.name.label("client_name"),
-            PaymentInstallment.installment_number.label(
-                "installment_number"
-            ),
+            PaymentInstallment.installment_number.label("installment_number"),
             PaymentInstallment.due_date.label("due_date"),
             PaymentSchedule.currency.label("currency"),
             PaymentInstallment.amount.label("amount"),
@@ -158,29 +150,19 @@ def list_receivables(
     )
 
     if due_from is not None:
-        statement = statement.where(
-            PaymentInstallment.due_date >= due_from
-        )
+        statement = statement.where(PaymentInstallment.due_date >= due_from)
 
     if due_to is not None:
-        statement = statement.where(
-            PaymentInstallment.due_date <= due_to
-        )
+        statement = statement.where(PaymentInstallment.due_date <= due_to)
 
     if status_filter != "all":
-        statement = statement.where(
-            receivable_status == status_filter
-        )
+        statement = statement.where(receivable_status == status_filter)
 
-    count_statement = (
-        select(func.count())
-        .select_from(statement.order_by(None).subquery())
-    )
+    count_statement = select(func.count()).select_from(statement.order_by(None).subquery())
     total = db.scalar(count_statement) or 0
 
     statement = (
-        statement
-        .order_by(
+        statement.order_by(
             PaymentInstallment.due_date.asc(),
             Event.starts_at.asc(),
             PaymentInstallment.installment_number.asc(),

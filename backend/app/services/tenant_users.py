@@ -1,6 +1,5 @@
-
-from datetime import UTC, datetime, timedelta
 import secrets
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from psycopg import IntegrityError
@@ -76,9 +75,7 @@ def _get_actor_role(
     )
 
     if actor is None:
-        raise TenantUserValidationError(
-            "The authenticated user has no membership in this tenant."
-        )
+        raise TenantUserValidationError("The authenticated user has no membership in this tenant.")
 
     return actor[1]
 
@@ -95,9 +92,7 @@ def _validate_owner_management(
     )
 
     if involves_owner and actor_role.name != "Owner":
-        raise TenantUserValidationError(
-            "Only an Owner can manage Owner access."
-        )
+        raise TenantUserValidationError("Only an Owner can manage Owner access.")
 
 
 def create_invitation(
@@ -165,9 +160,7 @@ def update_member_role(
     )
 
     if current_assignment is None:
-        raise TenantUserNotFoundError(
-            "Membership role assignment not found."
-        )
+        raise TenantUserNotFoundError("Membership role assignment not found.")
 
     assignment, current_role = current_assignment
 
@@ -192,11 +185,10 @@ def update_member_role(
         and repository.count_other_owners(
             db,
             membership_id,
-        ) == 0
-    ):
-        raise TenantUserConflictError(
-            "The tenant must have at least one Owner."
         )
+        == 0
+    ):
+        raise TenantUserConflictError("The tenant must have at least one Owner.")
 
     try:
         assignment.role_id = new_role.id
@@ -234,9 +226,7 @@ def remove_member(
     )
 
     if current_assignment is None:
-        raise TenantUserNotFoundError(
-            "Membership role assignment not found."
-        )
+        raise TenantUserNotFoundError("Membership role assignment not found.")
 
     _, current_role = current_assignment
     actor_role = _get_actor_role(db, current_user_id)
@@ -251,11 +241,10 @@ def remove_member(
         and repository.count_other_owners(
             db,
             membership_id,
-        ) == 0
-    ):
-        raise TenantUserConflictError(
-            "The tenant must have at least one Owner."
         )
+        == 0
+    ):
+        raise TenantUserConflictError("The tenant must have at least one Owner.")
 
     try:
         db.delete(membership)
@@ -299,9 +288,7 @@ def create_tenant_user(
 
         if user is not None:
             if not user.is_active:
-                raise TenantUserConflictError(
-                    "This user account is inactive."
-                )
+                raise TenantUserConflictError("This user account is inactive.")
 
             existing_membership = repository.get_membership_by_user(
                 db,
@@ -309,15 +296,11 @@ def create_tenant_user(
             )
 
             if existing_membership is not None:
-                raise TenantUserConflictError(
-                    "This user already belongs to this tenant."
-                )
+                raise TenantUserConflictError("This user already belongs to this tenant.")
 
         else:
             if not full_name:
-                raise TenantUserValidationError(
-                    "Full name is required for a new user account."
-                )
+                raise TenantUserValidationError("Full name is required for a new user account.")
 
             temporary_password = secrets.token_urlsafe(18)
 
@@ -397,9 +380,7 @@ def reset_temporary_password(
     )
 
     if actor_role.name != "Owner":
-        raise TenantUserValidationError(
-            "Only an Owner can reset temporary passwords."
-        )
+        raise TenantUserValidationError("Only an Owner can reset temporary passwords.")
 
     target_user = db.get(User, membership.user_id)
 
@@ -407,21 +388,15 @@ def reset_temporary_password(
         raise TenantUserNotFoundError("User not found.")
 
     if not target_user.is_active:
-        raise TenantUserConflictError(
-            "Cannot reset the password of an inactive user."
-        )
+        raise TenantUserConflictError("Cannot reset the password of an inactive user.")
 
     if not target_user.must_change_password:
-        raise TenantUserConflictError(
-            "This user is no longer using a temporary password."
-        )
+        raise TenantUserConflictError("This user is no longer using a temporary password.")
 
     temporary_password = secrets.token_urlsafe(18)
 
     try:
-        target_user.password_hash = hash_password(
-            temporary_password
-        )
+        target_user.password_hash = hash_password(temporary_password)
         target_user.must_change_password = True
 
         security_audit_logs.record(
@@ -429,9 +404,7 @@ def reset_temporary_password(
             SecurityAuditLogCreate(
                 target_user_id=target_user.id,
                 action=SecurityAuditAction.TEMPORARY_PASSWORD_RESET,
-                description=(
-                    "Temporary password regenerated by tenant Owner."
-                ),
+                description=("Temporary password regenerated by tenant Owner."),
             ),
             recorded_by_user_id=current_user_id,
         )

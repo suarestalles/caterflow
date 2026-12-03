@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from uuid import UUID
 
@@ -45,16 +44,11 @@ def list_events(
     if starts_at_to is not None:
         statement = statement.where(Event.starts_at <= starts_at_to)
 
-    total_statement = select(func.count()).select_from(
-        statement.order_by(None).subquery()
-    )
+    total_statement = select(func.count()).select_from(statement.order_by(None).subquery())
     total = db.scalar(total_statement) or 0
 
     items_statement = (
-        statement
-        .order_by(Event.starts_at.asc(), Event.id.asc())
-        .offset(offset)
-        .limit(limit)
+        statement.order_by(Event.starts_at.asc(), Event.id.asc()).offset(offset).limit(limit)
     )
 
     items = list(db.scalars(items_statement).all())

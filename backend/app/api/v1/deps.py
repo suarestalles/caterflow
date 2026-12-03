@@ -37,7 +37,6 @@ class PlatformAdminContext:
     platform_admin: PlatformAdmin
 
 
-
 def has_active_session(
     db: Session,
     session_id: UUID,
@@ -57,7 +56,6 @@ def has_active_session(
     )
 
     return active_session is not None
-
 
 
 def get_auth_context(
@@ -119,11 +117,7 @@ def get_auth_context(
             detail="You do not have access to this tenant.",
         )
 
-    return AuthContext(
-        user=user,
-        tenant_id=tenant_id,
-        session_id=session_id
-    )
+    return AuthContext(user=user, tenant_id=tenant_id, session_id=session_id)
 
 
 def get_current_user(

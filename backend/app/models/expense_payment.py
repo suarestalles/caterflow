@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
@@ -18,7 +17,6 @@ from sqlalchemy.orm import Mapped, foreign, mapped_column, relationship
 
 from app.models.abstract import Abstract
 from app.models.expense import Expense
-from app.models.payment import PaymentMethod
 from app.models.tenant_scoped import TenantScoped
 
 
@@ -26,7 +24,6 @@ class ExpensePayment(Abstract, TenantScoped):
     __tablename__ = "expense_payments"
 
     __table_args__ = (
-        
         UniqueConstraint(
             "tenant_id",
             "id",

@@ -179,10 +179,12 @@ def test_get_tenants_for_login_returns_all_active_tenants(db_session):
     tenant_a = create_tenant(db_session, "ALUA Catering")
     tenant_b = create_tenant(db_session, "Test Catering")
 
-    db_session.add_all([
-        Membership(user_id=user.id, tenant_id=tenant_a.id),
-        Membership(user_id=user.id, tenant_id=tenant_b.id),
-    ])
+    db_session.add_all(
+        [
+            Membership(user_id=user.id, tenant_id=tenant_a.id),
+            Membership(user_id=user.id, tenant_id=tenant_b.id),
+        ]
+    )
     db_session.flush()
 
     authenticated_user, tenants = get_tenants_for_login(
@@ -205,10 +207,12 @@ def test_get_tenants_for_login_excludes_inactive_tenants(db_session):
     inactive_tenant = create_tenant(db_session, "Inactive Tenant")
     inactive_tenant.is_active = False
 
-    db_session.add_all([
-        Membership(user_id=user.id, tenant_id=active_tenant.id),
-        Membership(user_id=user.id, tenant_id=inactive_tenant.id),
-    ])
+    db_session.add_all(
+        [
+            Membership(user_id=user.id, tenant_id=active_tenant.id),
+            Membership(user_id=user.id, tenant_id=inactive_tenant.id),
+        ]
+    )
     db_session.flush()
 
     _, tenants = get_tenants_for_login(
@@ -384,7 +388,6 @@ def test_select_tenant_rejects_inactive_user(db_session):
         )
 
 
-
 def test_select_tenant_rejects_reused_selection_token(
     db_session,
     user_factory,
@@ -421,6 +424,7 @@ def test_select_tenant_rejects_reused_selection_token(
             tenant.id,
         )
 
+
 def test_switch_tenant_success(
     db_session,
     user_factory,
@@ -440,9 +444,7 @@ def test_switch_tenant_success(
         tenant_id=current_tenant.id,
     )
 
-    old_session_id = UUID(
-        decode_access_token(old_access_token)["sid"]
-    )
+    old_session_id = UUID(decode_access_token(old_access_token)["sid"])
 
     access_token, refresh_token = switch_tenant(
         db=db_session,
@@ -478,9 +480,7 @@ def test_switch_tenant_rejects_unassociated_tenant(
         tenant_id=current_tenant.id,
     )
 
-    old_session_id = UUID(
-        decode_access_token(old_access_token)["sid"]
-    )
+    old_session_id = UUID(decode_access_token(old_access_token)["sid"])
 
     with pytest.raises(TenantAccessDeniedError):
         switch_tenant(
@@ -492,7 +492,12 @@ def test_switch_tenant_rejects_unassociated_tenant(
         )
 
     # A sessão original deve continuar ativa.
-    assert db_session.query(RefreshToken).filter(
-        RefreshToken.family_id == old_session_id,
-        RefreshToken.revoked_at.is_(None),
-    ).first() is not None
+    assert (
+        db_session.query(RefreshToken)
+        .filter(
+            RefreshToken.family_id == old_session_id,
+            RefreshToken.revoked_at.is_(None),
+        )
+        .first()
+        is not None
+    )

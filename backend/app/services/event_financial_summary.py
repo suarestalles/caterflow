@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 from uuid import UUID
 
@@ -19,7 +18,6 @@ from app.models.expense import Expense
 from app.models.quote import Quote, QuoteStatus
 from app.schemas.event_financial_summary import EventFinancialSummaryRead
 
-
 ZERO = Decimal("0.00")
 
 
@@ -27,9 +25,7 @@ def get_event_financial_summary(
     db: TenantSession,
     event_id: UUID,
 ) -> EventFinancialSummaryRead:
-    event = db.scalar(
-        select(Event).where(Event.id == event_id)
-    )
+    event = db.scalar(select(Event).where(Event.id == event_id))
 
     if event is None:
         raise HTTPException(
@@ -52,11 +48,7 @@ def get_event_financial_summary(
             detail="Multiple accepted quotes found for this event.",
         )
 
-    contracted_revenue = (
-        accepted_quotes[0].total_amount
-        if accepted_quotes
-        else None
-    )
+    contracted_revenue = accepted_quotes[0].total_amount if accepted_quotes else None
 
     adjustments = list(
         db.scalars(
@@ -69,15 +61,13 @@ def get_event_financial_summary(
     additional_adjustments = [
         adjustment
         for adjustment in adjustments
-        if adjustment.adjustment_type
-        == FinancialAdjustmentType.ADDITIONAL.value
+        if adjustment.adjustment_type == FinancialAdjustmentType.ADDITIONAL.value
     ]
 
     discount_adjustments = [
         adjustment
         for adjustment in adjustments
-        if adjustment.adjustment_type
-        == FinancialAdjustmentType.DISCOUNT.value
+        if adjustment.adjustment_type == FinancialAdjustmentType.DISCOUNT.value
     ]
 
     additional_revenue = sum(
@@ -116,30 +106,25 @@ def get_event_financial_summary(
         }:
             estimated_labor_cost += assignment.planned_compensation
 
-    operational_expenses = db.scalar(
-        select(func.coalesce(func.sum(Expense.amount), ZERO)).where(
-            Expense.event_id == event_id,
+    operational_expenses = (
+        db.scalar(
+            select(func.coalesce(func.sum(Expense.amount), ZERO)).where(
+                Expense.event_id == event_id,
+            )
         )
-    ) or ZERO
-
-    total_realized_cost = (
-        realized_labor_cost + operational_expenses
+        or ZERO
     )
 
-    total_estimated_cost = (
-        total_realized_cost + estimated_labor_cost
-    )
+    total_realized_cost = realized_labor_cost + operational_expenses
+
+    total_estimated_cost = total_realized_cost + estimated_labor_cost
 
     realized_operating_result = (
-        final_revenue - total_realized_cost
-        if final_revenue is not None
-        else None
+        final_revenue - total_realized_cost if final_revenue is not None else None
     )
 
     estimated_operating_result = (
-        final_revenue - total_estimated_cost
-        if final_revenue is not None
-        else None
+        final_revenue - total_estimated_cost if final_revenue is not None else None
     )
 
     return EventFinancialSummaryRead(

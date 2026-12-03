@@ -5,8 +5,8 @@ from sqlalchemy.orm import Session
 
 from app.models.membership import Membership
 from app.models.platform_admin import PlatformAdmin
-from app.models.user import User
 from app.models.tenant import Tenant
+from app.models.user import User
 
 
 def get_active_user_by_id(

@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -12,9 +11,7 @@ def get_event_staff_assignment_by_id(
     *,
     assignment_id: UUID,
 ) -> EventStaffAssignment | None:
-    statement = select(EventStaffAssignment).where(
-        EventStaffAssignment.id == assignment_id
-    )
+    statement = select(EventStaffAssignment).where(EventStaffAssignment.id == assignment_id)
     return db.scalar(statement)
 
 
@@ -43,23 +40,15 @@ def list_event_staff_assignments(
     statement = select(EventStaffAssignment)
 
     if event_id is not None:
-        statement = statement.where(
-            EventStaffAssignment.event_id == event_id
-        )
+        statement = statement.where(EventStaffAssignment.event_id == event_id)
 
     if employee_id is not None:
-        statement = statement.where(
-            EventStaffAssignment.employee_id == employee_id
-        )
+        statement = statement.where(EventStaffAssignment.employee_id == employee_id)
 
     if status is not None:
-        statement = statement.where(
-            EventStaffAssignment.status == status
-        )
+        statement = statement.where(EventStaffAssignment.status == status)
 
-    count_statement = select(func.count()).select_from(
-        statement.order_by(None).subquery()
-    )
+    count_statement = select(func.count()).select_from(statement.order_by(None).subquery())
     total = db.scalar(count_statement) or 0
 
     items_statement = (
@@ -110,13 +99,13 @@ def has_open_event_staff_assignments(
     *,
     event_id: UUID,
 ) -> bool:
-    statement = select(
-        EventStaffAssignment.id
-    ).where(
-        EventStaffAssignment.event_id == event_id,
-        EventStaffAssignment.status.in_(
-            ["assigned", "confirmed"]
-        ),
-    ).limit(1)
+    statement = (
+        select(EventStaffAssignment.id)
+        .where(
+            EventStaffAssignment.event_id == event_id,
+            EventStaffAssignment.status.in_(["assigned", "confirmed"]),
+        )
+        .limit(1)
+    )
 
     return db.scalar(statement) is not None

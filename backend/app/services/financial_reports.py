@@ -1,4 +1,3 @@
-
 from datetime import date
 from decimal import Decimal
 
@@ -31,7 +30,6 @@ from app.schemas.financial_report import (
     FinancialReportRead,
     FinancialReportSummaryRead,
 )
-
 
 ZERO = Decimal("0.00")
 
@@ -124,14 +122,10 @@ def _monthly_event_sums(
             Event.id == EventStaffAssignment.event_id,
         )
 
-    statement = (
-        statement
-        .where(
-            _in_period(Event.starts_at, start_date, end_date),
-            *extra_filters,
-        )
-        .group_by(month_expression)
-    )
+    statement = statement.where(
+        _in_period(Event.starts_at, start_date, end_date),
+        *extra_filters,
+    ).group_by(month_expression)
 
     result = {}
 
@@ -188,8 +182,7 @@ def get_financial_report(
             )
         ).where(
             EventFinancialAdjustment.event_id.in_(accepted_event_ids),
-            EventFinancialAdjustment.adjustment_type
-            == FinancialAdjustmentType.ADDITIONAL.value,
+            EventFinancialAdjustment.adjustment_type == FinancialAdjustmentType.ADDITIONAL.value,
         ),
     )
 
@@ -202,16 +195,11 @@ def get_financial_report(
             )
         ).where(
             EventFinancialAdjustment.event_id.in_(accepted_event_ids),
-            EventFinancialAdjustment.adjustment_type
-            == FinancialAdjustmentType.DISCOUNT.value,
+            EventFinancialAdjustment.adjustment_type == FinancialAdjustmentType.DISCOUNT.value,
         ),
     )
 
-    adjusted_revenue = (
-        contracted_revenue
-        + additional_revenue
-        - discount_amount
-    )
+    adjusted_revenue = contracted_revenue + additional_revenue - discount_amount
 
     expenses_total = _sum(
         db,
@@ -230,8 +218,7 @@ def get_financial_report(
         )
         .join(Event, Event.id == EventStaffAssignment.event_id)
         .where(
-            EventStaffAssignment.status
-            == EventStaffAssignmentStatus.COMPLETED.value,
+            EventStaffAssignment.status == EventStaffAssignmentStatus.COMPLETED.value,
             EventStaffAssignment.actual_compensation.is_not(None),
             _in_period(Event.starts_at, start_date, end_date),
         ),
@@ -265,9 +252,7 @@ def get_financial_report(
 
     refunded_amount = _sum(
         db,
-        select(
-            func.coalesce(func.sum(PaymentRefund.amount), ZERO)
-        ).where(
+        select(func.coalesce(func.sum(PaymentRefund.amount), ZERO)).where(
             PaymentRefund.status == PaymentRefundStatus.COMPLETED,
             _in_period(PaymentRefund.refunded_at, start_date, end_date),
         ),
@@ -277,9 +262,7 @@ def get_financial_report(
 
     expenses_paid = _sum(
         db,
-        select(
-            func.coalesce(func.sum(ExpensePayment.amount), ZERO)
-        ).where(
+        select(func.coalesce(func.sum(ExpensePayment.amount), ZERO)).where(
             _in_period(ExpensePayment.paid_at, start_date, end_date),
         ),
     )
@@ -300,18 +283,9 @@ def get_financial_report(
         ),
     )
 
-    realized_result = (
-        received_net
-        - expenses_paid
-        - staff_paid
-    )
+    realized_result = received_net - expenses_paid - staff_paid
 
-    projected_result = (
-        adjusted_revenue
-        - expenses_total
-        - staff_cost_total
-        - staff_cost_estimated
-    )
+    projected_result = adjusted_revenue - expenses_total - staff_cost_total - staff_cost_estimated
 
     summary = FinancialReportSummaryRead(
         contracted_revenue=contracted_revenue,
@@ -360,10 +334,7 @@ def get_financial_report(
     # Monthly comparison
     # ---------------------------------------------------------
 
-    monthly = {
-        month: {}
-        for month in _month_starts(start_date, end_date)
-    }
+    monthly = {month: {} for month in _month_starts(start_date, end_date)}
 
     monthly_sources = {
         "contracted_revenue": _monthly_event_sums(
@@ -392,8 +363,7 @@ def get_financial_report(
             start_date=start_date,
             end_date=end_date,
             extra_filters=(
-                EventFinancialAdjustment.adjustment_type
-                == FinancialAdjustmentType.DISCOUNT.value,
+                EventFinancialAdjustment.adjustment_type == FinancialAdjustmentType.DISCOUNT.value,
                 Event.id.in_(accepted_event_ids),
             ),
             join_model=EventFinancialAdjustment,
@@ -425,9 +395,7 @@ def get_financial_report(
             amount_column=PaymentRefund.amount,
             start_date=start_date,
             end_date=end_date,
-            extra_filters=(
-                PaymentRefund.status == PaymentRefundStatus.COMPLETED,
-            ),
+            extra_filters=(PaymentRefund.status == PaymentRefundStatus.COMPLETED,),
         ),
         "staff_cost_total": _monthly_event_sums(
             db,
@@ -435,8 +403,7 @@ def get_financial_report(
             start_date=start_date,
             end_date=end_date,
             extra_filters=(
-                EventStaffAssignment.status
-                == EventStaffAssignmentStatus.COMPLETED.value,
+                EventStaffAssignment.status == EventStaffAssignmentStatus.COMPLETED.value,
                 EventStaffAssignment.actual_compensation.is_not(None),
             ),
             join_model=EventStaffAssignment,
@@ -446,9 +413,7 @@ def get_financial_report(
             amount_column=EventStaffAssignment.planned_compensation,
             start_date=start_date,
             end_date=end_date,
-            extra_filters=(
-                EventStaffAssignment.status.in_(["assigned", "confirmed"]),
-            ),
+            extra_filters=(EventStaffAssignment.status.in_(["assigned", "confirmed"]),),
             join_model=EventStaffAssignment,
         ),
         "staff_paid": _monthly_sums(
@@ -474,10 +439,7 @@ def get_financial_report(
 
         adjusted = contracted + additional - discount
 
-        received = (
-            values.get("received_gross", ZERO)
-            - values.get("refunded_amount", ZERO)
-        )
+        received = values.get("received_gross", ZERO) - values.get("refunded_amount", ZERO)
 
         month_expenses = values.get("expenses_total", ZERO)
         month_expenses_paid = values.get("expenses_paid", ZERO)
@@ -501,16 +463,9 @@ def get_financial_report(
                 staff_cost_total=month_staff_cost,
                 staff_cost_estimated=month_staff_estimated,
                 staff_paid=month_staff_paid,
-                realized_result=(
-                    received
-                    - month_expenses_paid
-                    - month_staff_paid
-                ),
+                realized_result=(received - month_expenses_paid - month_staff_paid),
                 projected_result=(
-                    adjusted
-                    - month_expenses
-                    - month_staff_cost
-                    - month_staff_estimated
+                    adjusted - month_expenses - month_staff_cost - month_staff_estimated
                 ),
             )
         )

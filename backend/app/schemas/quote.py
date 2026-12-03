@@ -1,4 +1,3 @@
-
 from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
@@ -56,20 +55,14 @@ class QuoteItemCreate(BaseModel):
     @model_validator(mode="after")
     def validate_item_source(self):
         if self.product_id is not None and self.menu_id is not None:
-            raise ValueError(
-                "An item cannot reference both a product and a menu."
-            )
+            raise ValueError("An item cannot reference both a product and a menu.")
 
         if self.product_id is None and self.menu_id is None:
             if self.name is None:
-                raise ValueError(
-                    "Item name is required when no catalog item is selected."
-                )
+                raise ValueError("Item name is required when no catalog item is selected.")
 
             if self.unit_price is None:
-                raise ValueError(
-                    "Unit price is required when no catalog item is selected."
-                )
+                raise ValueError("Unit price is required when no catalog item is selected.")
 
         return self
 

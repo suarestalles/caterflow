@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -22,11 +21,10 @@ from app.services.menus import (
     create_menu,
     get_menu,
     get_menus,
+    restore_menu,
     update_menu,
     update_menu_items,
-    restore_menu
 )
-
 
 router = APIRouter(tags=["Menus"])
 
@@ -35,9 +33,7 @@ router = APIRouter(tags=["Menus"])
     "/",
     response_model=MenuResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[
-        Depends(require_permission(PermissionCode.MENUS_CREATE))
-    ],
+    dependencies=[Depends(require_permission(PermissionCode.MENUS_CREATE))],
 )
 def create_menu_endpoint(
     data: MenuCreate,
@@ -63,9 +59,7 @@ def create_menu_endpoint(
 @router.get(
     "/",
     response_model=MenuListResponse,
-    dependencies=[
-        Depends(require_permission(PermissionCode.MENUS_READ))
-    ],
+    dependencies=[Depends(require_permission(PermissionCode.MENUS_READ))],
 )
 def list_menus_endpoint(
     offset: int = Query(default=0, ge=0),
@@ -103,9 +97,7 @@ def list_menus_endpoint(
 @router.get(
     "/{menu_id}",
     response_model=MenuResponse,
-    dependencies=[
-        Depends(require_permission(PermissionCode.MENUS_READ))
-    ],
+    dependencies=[Depends(require_permission(PermissionCode.MENUS_READ))],
 )
 def get_menu_endpoint(
     menu_id: UUID,
@@ -123,9 +115,7 @@ def get_menu_endpoint(
 @router.patch(
     "/{menu_id}",
     response_model=MenuResponse,
-    dependencies=[
-        Depends(require_permission(PermissionCode.MENUS_UPDATE))
-    ],
+    dependencies=[Depends(require_permission(PermissionCode.MENUS_UPDATE))],
 )
 def update_menu_endpoint(
     menu_id: UUID,
@@ -153,9 +143,7 @@ def update_menu_endpoint(
 @router.put(
     "/{menu_id}/items",
     response_model=MenuResponse,
-    dependencies=[
-        Depends(require_permission(PermissionCode.MENUS_UPDATE))
-    ],
+    dependencies=[Depends(require_permission(PermissionCode.MENUS_UPDATE))],
 )
 def update_menu_items_endpoint(
     menu_id: UUID,
@@ -166,10 +154,7 @@ def update_menu_items_endpoint(
         return update_menu_items(
             db,
             menu_id=menu_id,
-            items=[
-                item.model_dump()
-                for item in data.items
-            ],
+            items=[item.model_dump() for item in data.items],
         )
     except MenuNotFoundError as exc:
         raise HTTPException(
@@ -186,9 +171,7 @@ def update_menu_items_endpoint(
 @router.post(
     "/{menu_id}/archive",
     response_model=MenuResponse,
-    dependencies=[
-        Depends(require_permission(PermissionCode.MENUS_ARCHIVE))
-    ],
+    dependencies=[Depends(require_permission(PermissionCode.MENUS_ARCHIVE))],
 )
 def archive_menu_endpoint(
     menu_id: UUID,
@@ -206,9 +189,7 @@ def archive_menu_endpoint(
 @router.post(
     "/{menu_id}/restore",
     response_model=MenuResponse,
-    dependencies=[
-        Depends(require_permission(PermissionCode.MENUS_RESTORE))
-    ],
+    dependencies=[Depends(require_permission(PermissionCode.MENUS_RESTORE))],
 )
 def restore_menu_endpoint(
     menu_id: UUID,

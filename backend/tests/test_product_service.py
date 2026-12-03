@@ -201,5 +201,3 @@ def test_archive_product_rejects_missing_product(db_session):
             db,
             product_id=uuid4(),
         )
-
-

@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from uuid import UUID
 
@@ -58,9 +57,7 @@ def revoke_user_tokens(
     )
 
     if purpose is not None:
-        statement = statement.where(
-            UserActionToken.purpose == purpose
-        )
+        statement = statement.where(UserActionToken.purpose == purpose)
 
     result = db.execute(statement)
     return result.rowcount or 0
@@ -82,9 +79,7 @@ def revoke_tenant_tokens(
     )
 
     if purpose is not None:
-        statement = statement.where(
-            UserActionToken.purpose == purpose
-        )
+        statement = statement.where(UserActionToken.purpose == purpose)
 
     result = db.execute(statement)
     return result.rowcount or 0

@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
@@ -20,7 +19,6 @@ from app.schemas.expense import (
 )
 from app.services import expenses as expense_service
 
-
 router = APIRouter(tags=["Expenses"])
 
 
@@ -28,13 +26,7 @@ router = APIRouter(tags=["Expenses"])
     "/",
     response_model=ExpenseRead,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[
-        Depends(
-            require_permission(
-                PermissionCode.FINANCE_EXPENSES_MANAGE
-            )
-        )
-    ],
+    dependencies=[Depends(require_permission(PermissionCode.FINANCE_EXPENSES_MANAGE))],
 )
 def create_expense(
     data: ExpenseCreate,
@@ -51,9 +43,7 @@ def create_expense(
 @router.get(
     "/",
     response_model=ExpenseListRead,
-    dependencies=[
-        Depends(require_permission(PermissionCode.FINANCE_READ))
-    ],
+    dependencies=[Depends(require_permission(PermissionCode.FINANCE_READ))],
 )
 def list_expenses(
     offset: int = Query(default=0, ge=0),
@@ -77,9 +67,7 @@ def list_expenses(
 @router.get(
     "/events/{event_id}",
     response_model=list[ExpenseRead],
-    dependencies=[
-        Depends(require_permission(PermissionCode.FINANCE_READ))
-    ],
+    dependencies=[Depends(require_permission(PermissionCode.FINANCE_READ))],
 )
 def list_event_expenses(
     event_id: UUID,
@@ -91,9 +79,7 @@ def list_event_expenses(
 @router.get(
     "/{expense_id}/balance",
     response_model=ExpenseBalanceRead,
-    dependencies=[
-        Depends(require_permission(PermissionCode.FINANCE_READ))
-    ],
+    dependencies=[Depends(require_permission(PermissionCode.FINANCE_READ))],
 )
 def get_expense_balance(
     expense_id: UUID,
@@ -105,9 +91,7 @@ def get_expense_balance(
 @router.get(
     "/{expense_id}",
     response_model=ExpenseRead,
-    dependencies=[
-        Depends(require_permission(PermissionCode.FINANCE_READ))
-    ],
+    dependencies=[Depends(require_permission(PermissionCode.FINANCE_READ))],
 )
 def get_expense(
     expense_id: UUID,
@@ -116,17 +100,10 @@ def get_expense(
     return expense_service.get(db, expense_id)
 
 
-
 @router.patch(
     "/{expense_id}",
     response_model=ExpenseRead,
-    dependencies=[
-        Depends(
-            require_permission(
-                PermissionCode.FINANCE_EXPENSES_MANAGE
-            )
-        )
-    ],
+    dependencies=[Depends(require_permission(PermissionCode.FINANCE_EXPENSES_MANAGE))],
 )
 def update_expense(
     expense_id: UUID,

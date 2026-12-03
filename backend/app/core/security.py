@@ -68,7 +68,6 @@ def decode_access_token(token: str) -> dict:
     return payload
 
 
-
 def create_tenant_selection_token(
     subject: str,
     expires_delta: timedelta | None = None,
@@ -79,9 +78,7 @@ def create_tenant_selection_token(
     expires_at = now + (
         expires_delta
         if expires_delta is not None
-        else timedelta(
-            minutes=settings.tenant_selection_token_expire_minutes
-        )
+        else timedelta(minutes=settings.tenant_selection_token_expire_minutes)
     )
 
     payload = {

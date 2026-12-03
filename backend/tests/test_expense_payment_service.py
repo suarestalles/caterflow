@@ -1,5 +1,4 @@
-
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
@@ -9,8 +8,8 @@ from app.db.tenant_session import TenantSession
 from app.models.payment import PaymentMethod
 from app.schemas.expense import ExpenseCreate, ExpensePaymentStatus
 from app.schemas.expense_payment import ExpensePaymentCreate
-from app.services import expenses as expense_service
 from app.services import expense_payments as payment_service
+from app.services import expenses as expense_service
 
 
 @pytest.fixture
@@ -47,7 +46,7 @@ def make_payment_data(expense_id, amount):
     return ExpensePaymentCreate(
         expense_id=expense_id,
         amount=Decimal(amount),
-        paid_at=datetime.now(timezone.utc),
+        paid_at=datetime.now(UTC),
         method=PaymentMethod.CASH,
     )
 

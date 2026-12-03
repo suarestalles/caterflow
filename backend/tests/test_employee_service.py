@@ -154,9 +154,7 @@ def test_update_employee_rejects_null_required_fields(db_session, field):
     employee = create_employee(db_session, tenant.id)
     with create_tenant_session(db_session, tenant.id) as tenant_db:
         with pytest.raises(InvalidEmployeeDataError):
-            employee_service.update_employee(
-                tenant_db, employee_id=employee.id, data={field: None}
-            )
+            employee_service.update_employee(tenant_db, employee_id=employee.id, data={field: None})
 
 
 def test_update_employee_rejects_empty_data(db_session):

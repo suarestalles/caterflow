@@ -1,4 +1,3 @@
-
 from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import uuid4
@@ -73,9 +72,7 @@ def assign_permissions(
 
     for permission_code in permission_codes:
         code = permission_code.value
-        permission = db_session.scalar(
-            select(Permission).where(Permission.code == code)
-        )
+        permission = db_session.scalar(select(Permission).where(Permission.code == code))
 
         if permission is None:
             permission = Permission(
@@ -285,9 +282,7 @@ def test_list_expenses_by_event(api_client, db_session):
         )
         assert response.status_code == 201, response.text
 
-        listing = client.get(
-            f"/api/v1/expenses/events/{event.id}"
-        )
+        listing = client.get(f"/api/v1/expenses/events/{event.id}")
 
     assert listing.status_code == 200
     assert len(listing.json()) == 1
@@ -304,9 +299,7 @@ def test_get_expense_balance_starts_pending(api_client):
         )
         expense_id = created.json()["id"]
 
-        response = client.get(
-            f"/api/v1/expenses/{expense_id}/balance"
-        )
+        response = client.get(f"/api/v1/expenses/{expense_id}/balance")
 
     assert response.status_code == 200
     body = response.json()
@@ -372,9 +365,7 @@ def test_expense_from_another_tenant_returns_404(
     db_session.flush()
 
     with client:
-        response = client.get(
-            f"/api/v1/expenses/{foreign_expense.id}"
-        )
+        response = client.get(f"/api/v1/expenses/{foreign_expense.id}")
 
     assert response.status_code == 404
 
@@ -402,8 +393,10 @@ def test_completed_event_expense_amount_update_requires_reason(
 
     assert response.status_code == 422
 
-    expense = db_session.get(Expense, uuid4()) if False else db_session.scalar(
-        select(Expense).where(Expense.id == expense_id)
+    expense = (
+        db_session.get(Expense, uuid4())
+        if False
+        else db_session.scalar(select(Expense).where(Expense.id == expense_id))
     )
     assert expense is not None
     assert expense.amount == Decimal("300.00")

@@ -36,9 +36,7 @@ def _validate_category_name(
         query = query.where(ProductCategory.id != exclude_id)
 
     if db.scalar(query.limit(1)) is not None:
-        raise ProductCategoryAlreadyExistsError(
-            "A category with this name already exists."
-        )
+        raise ProductCategoryAlreadyExistsError("A category with this name already exists.")
 
 
 def _validate_parent(
@@ -51,9 +49,7 @@ def _validate_parent(
         return
 
     if category_id == parent_id:
-        raise InvalidProductCategoryDataError(
-            "A category cannot be its own parent."
-        )
+        raise InvalidProductCategoryDataError("A category cannot be its own parent.")
 
     parent = category_repository.get_category_by_id(
         db,
@@ -64,23 +60,17 @@ def _validate_parent(
         raise ProductCategoryNotFoundError("Parent category not found.")
 
     if not parent.is_active:
-        raise InvalidProductCategoryDataError(
-            "Cannot use an archived category as parent."
-        )
+        raise InvalidProductCategoryDataError("Cannot use an archived category as parent.")
 
     visited: set[UUID] = set()
     current = parent
 
     while current is not None:
         if current.id == category_id:
-            raise InvalidProductCategoryDataError(
-                "Category hierarchy cannot contain cycles."
-            )
+            raise InvalidProductCategoryDataError("Category hierarchy cannot contain cycles.")
 
         if current.id in visited:
-            raise InvalidProductCategoryDataError(
-                "Existing category hierarchy contains a cycle."
-            )
+            raise InvalidProductCategoryDataError("Existing category hierarchy contains a cycle.")
 
         visited.add(current.id)
 
@@ -156,15 +146,11 @@ def update_category(
         category = get_category(db, category_id=category_id)
 
         if not category.is_active:
-            raise InvalidProductCategoryDataError(
-                "Archived categories cannot be updated."
-            )
+            raise InvalidProductCategoryDataError("Archived categories cannot be updated.")
 
         if "name" in data:
             if data["name"] is None:
-                raise InvalidProductCategoryDataError(
-                    "Category name cannot be null."
-                )
+                raise InvalidProductCategoryDataError("Category name cannot be null.")
 
             _validate_category_name(
                 db,
@@ -202,21 +188,23 @@ def archive_category(
         category = get_category(db, category_id=category_id)
 
         if not category.is_active:
-            raise InvalidProductCategoryDataError(
-                "Category is already archived."
+            raise InvalidProductCategoryDataError("Category is already archived.")
+
+        product_count = (
+            db.scalar(
+                select(func.count()).select_from(Product).where(Product.category_id == category.id)
             )
+            or 0
+        )
 
-        product_count = db.scalar(
-            select(func.count())
-            .select_from(Product)
-            .where(Product.category_id == category.id)
-        ) or 0
-
-        child_count = db.scalar(
-            select(func.count())
-            .select_from(ProductCategory)
-            .where(ProductCategory.parent_id == category.id)
-        ) or 0
+        child_count = (
+            db.scalar(
+                select(func.count())
+                .select_from(ProductCategory)
+                .where(ProductCategory.parent_id == category.id)
+            )
+            or 0
+        )
 
         if product_count or child_count:
             raise ProductCategoryInUseError(

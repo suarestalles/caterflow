@@ -1,5 +1,3 @@
-
-from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
@@ -68,9 +66,7 @@ def assign_permissions(
 
     for permission_code in permission_codes:
         code = permission_code.value
-        permission = db_session.scalar(
-            select(Permission).where(Permission.code == code)
-        )
+        permission = db_session.scalar(select(Permission).where(Permission.code == code))
 
         if permission is None:
             permission = Permission(
@@ -220,12 +216,8 @@ def test_list_payments_and_get_balance(api_client):
         assert first.status_code == 201, first.text
         assert second.status_code == 201, second.text
 
-        payments = client.get(
-            f"/api/v1/expense-payments/expenses/{expense_id}"
-        )
-        balance = client.get(
-            f"/api/v1/expense-payments/expenses/{expense_id}/balance"
-        )
+        payments = client.get(f"/api/v1/expense-payments/expenses/{expense_id}")
+        balance = client.get(f"/api/v1/expense-payments/expenses/{expense_id}/balance")
 
     assert payments.status_code == 200
     assert len(payments.json()) == 2
@@ -251,9 +243,7 @@ def test_full_payment_changes_status_to_paid(api_client):
         )
         assert response.status_code == 201, response.text
 
-        balance = client.get(
-            f"/api/v1/expense-payments/expenses/{expense_id}/balance"
-        )
+        balance = client.get(f"/api/v1/expense-payments/expenses/{expense_id}/balance")
 
     assert balance.status_code == 200
     assert balance.json()["total_paid"] == "300.00"
@@ -313,9 +303,7 @@ def test_get_payment_returns_200(api_client):
 
         payment_id = created.json()["id"]
 
-        response = client.get(
-            f"/api/v1/expense-payments/{payment_id}"
-        )
+        response = client.get(f"/api/v1/expense-payments/{payment_id}")
 
     assert response.status_code == 200
     assert response.json()["id"] == payment_id
@@ -331,7 +319,6 @@ def test_create_payment_for_nonexistent_expense_returns_404(api_client):
         )
 
     assert response.status_code == 404
-
 
 
 def test_create_payment_without_permission_returns_403(db_session):
@@ -350,9 +337,8 @@ def test_create_payment_without_permission_returns_403(db_session):
         # Remove apenas a permissão de escrita após criar a despesa.
         membership = db_session.scalar(
             select(Membership).where(
-                Membership.tenant_id == client.app.dependency_overrides[
-                    get_auth_context
-                ]().tenant_id
+                Membership.tenant_id
+                == client.app.dependency_overrides[get_auth_context]().tenant_id
             )
         )
         role = db_session.scalar(
@@ -388,7 +374,6 @@ def test_create_payment_without_permission_returns_403(db_session):
         app.dependency_overrides.clear()
 
 
-
 def test_get_balance_without_finance_read_returns_403(db_session):
     client, _, _ = api_client_factory(
         db_session,
@@ -399,9 +384,7 @@ def test_get_balance_without_finance_read_returns_403(db_session):
         with client:
             expense_id = create_expense(client)
 
-            response = client.get(
-                f"/api/v1/expense-payments/expenses/{expense_id}/balance"
-            )
+            response = client.get(f"/api/v1/expense-payments/expenses/{expense_id}/balance")
 
         assert response.status_code == 403
     finally:

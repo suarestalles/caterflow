@@ -1,7 +1,5 @@
-
 import re
-
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
 
@@ -10,7 +8,6 @@ from sqlalchemy.orm import Session
 
 from app.models.client import Client
 from app.models.event import Event
-from app.models.product import Product
 from app.models.quote import Quote, QuoteStatus
 from app.models.quote_item import QuoteItem
 from app.models.tenant import Tenant
@@ -79,11 +76,7 @@ def _calculate_totals(
     tax_amount: Decimal,
 ) -> dict[str, Decimal]:
     item_totals = [
-        _money(
-            Decimal(str(item["quantity"]))
-            * Decimal(str(item["unit_price"]))
-        )
-        for item in items
+        _money(Decimal(str(item["quantity"])) * Decimal(str(item["unit_price"]))) for item in items
     ]
 
     subtotal = _money(sum(item_totals, Decimal("0")))
@@ -91,9 +84,7 @@ def _calculate_totals(
     tax = _money(tax_amount)
 
     if discount > subtotal:
-        raise InvalidQuoteDataError(
-            "Discount cannot exceed the quote subtotal."
-        )
+        raise InvalidQuoteDataError("Discount cannot exceed the quote subtotal.")
 
     return {
         "subtotal": subtotal,
@@ -133,9 +124,7 @@ def _validate_event(
         raise QuoteEventNotFoundError("Event not found.")
 
     if event.client_id != client_id:
-        raise InvalidQuoteDataError(
-            "The event must belong to the selected client."
-        )
+        raise InvalidQuoteDataError("The event must belong to the selected client.")
 
     return event
 
@@ -153,9 +142,7 @@ def _resolve_items(
         menu_id = resolved.get("menu_id")
 
         if product_id is not None and menu_id is not None:
-            raise InvalidQuoteDataError(
-                "An item cannot reference both a product and a menu."
-            )
+            raise InvalidQuoteDataError("An item cannot reference both a product and a menu.")
 
         if product_id is not None:
             product = product_repository.get_product_by_id(
@@ -167,9 +154,7 @@ def _resolve_items(
                 raise QuoteProductNotFoundError("Product not found.")
 
             if not product.is_active:
-                raise InvalidQuoteDataError(
-                    "Archived products cannot be added to new quotes."
-                )
+                raise InvalidQuoteDataError("Archived products cannot be added to new quotes.")
 
             name = resolved.get("name") or product.name
             description = resolved.get("description") or product.description
@@ -189,9 +174,7 @@ def _resolve_items(
                 raise QuoteMenuNotFoundError("Menu not found.")
 
             name = resolved.get("name") or menu.name
-            description = (
-                resolved.get("description") or menu.description
-            )
+            description = resolved.get("description") or menu.description
             unit = resolved.get("unit") or "person"
             unit_price = resolved.get("unit_price")
 
@@ -239,15 +222,10 @@ def _generate_quote_number(db: Session) -> str:
     tenant_id = db.tenant_id
 
     # Serialize number generation for this tenant.
-    db.execute(
-        select(Tenant.id)
-        .where(Tenant.id == tenant_id)
-        .with_for_update()
-    ).scalar_one()
+    db.execute(select(Tenant.id).where(Tenant.id == tenant_id).with_for_update()).scalar_one()
 
     existing_numbers = db.scalars(
-        select(Quote.quote_number)
-        .order_by(Quote.created_at.desc())
+        select(Quote.quote_number).order_by(Quote.created_at.desc())
     ).all()
 
     highest_number = 0
@@ -271,10 +249,7 @@ def _build_items(items: list[dict[str, Any]]) -> list[QuoteItem]:
             unit=item.get("unit"),
             quantity=item["quantity"],
             unit_price=item["unit_price"],
-            total_price=_money(
-                Decimal(str(item["quantity"]))
-                * Decimal(str(item["unit_price"]))
-            ),
+            total_price=_money(Decimal(str(item["quantity"])) * Decimal(str(item["unit_price"]))),
             position=item.get("position", 0),
         )
         for item in items
@@ -372,9 +347,7 @@ def update_quote(
         quote = get_quote(db, quote_id=quote_id)
 
         if quote.status != QuoteStatus.DRAFT:
-            raise InvalidQuoteDataError(
-                "Only draft quotes can be updated."
-            )
+            raise InvalidQuoteDataError("Only draft quotes can be updated.")
 
         if "client_id" in data:
             if data["client_id"] is None:
@@ -441,9 +414,7 @@ def send_quote(db: Session, *, quote_id: UUID) -> Quote:
         quote = get_quote(db, quote_id=quote_id)
 
         if quote.status != QuoteStatus.DRAFT:
-            raise InvalidQuoteDataError(
-                "Only draft quotes can be sent."
-            )
+            raise InvalidQuoteDataError("Only draft quotes can be sent.")
 
         quote.status = QuoteStatus.SENT
         db.flush()
@@ -485,9 +456,7 @@ def delete_quote(db: Session, *, quote_id: UUID) -> None:
         quote = get_quote(db, quote_id=quote_id)
 
         if quote.status != QuoteStatus.DRAFT:
-            raise QuoteCannotBeDeletedError(
-                "Only draft quotes can be deleted."
-            )
+            raise QuoteCannotBeDeletedError("Only draft quotes can be deleted.")
 
         quote_repository.delete_quote(db, quote=quote)
         db.commit()
@@ -513,8 +482,7 @@ def update_quote_status(
 
         if new_status not in allowed_statuses:
             raise InvalidQuoteStatusTransitionError(
-                f"Cannot change quote status from "
-                f"'{quote.status}' to '{new_status.value}'."
+                f"Cannot change quote status from '{quote.status}' to '{new_status.value}'."
             )
 
         quote.status = new_status
@@ -546,14 +514,10 @@ def accept_quote(
             raise QuoteNotFoundError("Quote not found.")
 
         if quote.status != QuoteStatus.SENT:
-            raise InvalidQuoteDataError(
-                "Only sent quotes can be accepted."
-            )
+            raise InvalidQuoteDataError("Only sent quotes can be accepted.")
 
         if quote.event_id is not None:
-            raise InvalidQuoteDataError(
-                "This quote has already been converted into an event."
-            )
+            raise InvalidQuoteDataError("This quote has already been converted into an event.")
 
         _validate_client(
             db,

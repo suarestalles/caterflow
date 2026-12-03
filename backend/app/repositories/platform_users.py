@@ -1,4 +1,3 @@
-
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -20,9 +19,7 @@ def list_users(
     search: str | None = None,
     is_active: bool | None = None,
 ) -> tuple[list[User], int]:
-    statement = select(User).options(
-        selectinload(User.memberships).selectinload(Membership.tenant)
-    )
+    statement = select(User).options(selectinload(User.memberships).selectinload(Membership.tenant))
 
     if search:
         term = f"%{search.strip()}%"
@@ -36,16 +33,9 @@ def list_users(
     if is_active is not None:
         statement = statement.where(User.is_active.is_(is_active))
 
-    total = db.scalar(
-        select(func.count()).select_from(statement.subquery())
-    ) or 0
+    total = db.scalar(select(func.count()).select_from(statement.subquery())) or 0
 
-    users = db.scalars(
-        statement
-        .order_by(User.created_at.desc())
-        .offset(offset)
-        .limit(limit)
-    ).all()
+    users = db.scalars(statement.order_by(User.created_at.desc()).offset(offset).limit(limit)).all()
 
     return list(users), total
 
@@ -53,9 +43,7 @@ def list_users(
 def get_user(db: Session, user_id: UUID) -> User | None:
     return db.scalar(
         select(User)
-        .options(
-            selectinload(User.memberships).selectinload(Membership.tenant)
-        )
+        .options(selectinload(User.memberships).selectinload(Membership.tenant))
         .where(User.id == user_id)
     )
 
@@ -71,31 +59,21 @@ def get_tenants(
     if not tenant_ids:
         return []
 
-    return list(
-        db.scalars(
-            select(Tenant).where(Tenant.id.in_(tenant_ids))
-        ).all()
-    )
+    return list(db.scalars(select(Tenant).where(Tenant.id.in_(tenant_ids))).all())
 
 
 def get_memberships(
     db: Session,
     user_id: UUID,
 ) -> list[Membership]:
-    return list(
-        db.scalars(
-            select(Membership).where(Membership.user_id == user_id)
-        ).all()
-    )
+    return list(db.scalars(select(Membership).where(Membership.user_id == user_id)).all())
 
 
 def get_platform_admin(
     db: Session,
     user_id: UUID,
 ) -> PlatformAdmin | None:
-    return db.scalar(
-        select(PlatformAdmin).where(PlatformAdmin.user_id == user_id)
-    )
+    return db.scalar(select(PlatformAdmin).where(PlatformAdmin.user_id == user_id))
 
 
 def get_active_platform_admin_ids(

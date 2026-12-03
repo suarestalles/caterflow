@@ -1,4 +1,3 @@
-
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -69,9 +68,7 @@ def assign_permissions(
 
     for permission_code in permission_codes:
         code = permission_code.value
-        permission = db_session.scalar(
-            select(Permission).where(Permission.code == code)
-        )
+        permission = db_session.scalar(select(Permission).where(Permission.code == code))
 
         if permission is None:
             permission = Permission(
@@ -111,11 +108,7 @@ def api_client_factory(db_session, permissions=None):
     )
 
     def override_auth_context():
-        return AuthContext(
-            user=user,
-            tenant_id=tenant.id,
-            session_id=uuid4()
-        )
+        return AuthContext(user=user, tenant_id=tenant.id, session_id=uuid4())
 
     def override_tenant_db():
         tenant_db = TenantSession(
@@ -401,17 +394,13 @@ def test_restore_employee_returns_200(
         tenant_id=tenant.id,
         name="Archived Employee",
         employment_type="employee",
-        archived_at=__import__("datetime").datetime.now(
-            __import__("datetime").UTC
-        ),
+        archived_at=__import__("datetime").datetime.now(__import__("datetime").UTC),
     )
     db_session.add(employee)
     db_session.flush()
 
     with client:
-        response = client.post(
-            f"/api/v1/employees/{employee.id}/restore"
-        )
+        response = client.post(f"/api/v1/employees/{employee.id}/restore")
 
     assert response.status_code == 200
     assert response.json()["archived_at"] is None
@@ -432,9 +421,7 @@ def test_restore_already_active_employee_returns_409(
     db_session.flush()
 
     with client:
-        response = client.post(
-            f"/api/v1/employees/{employee.id}/restore"
-        )
+        response = client.post(f"/api/v1/employees/{employee.id}/restore")
 
     assert response.status_code == 409
 
@@ -443,9 +430,7 @@ def test_restore_nonexistent_employee_returns_404(api_client):
     client, _, _ = api_client
 
     with client:
-        response = client.post(
-            f"/api/v1/employees/{uuid4()}/restore"
-        )
+        response = client.post(f"/api/v1/employees/{uuid4()}/restore")
 
     assert response.status_code == 404
 
@@ -470,8 +455,6 @@ def test_restore_employee_from_another_tenant_returns_404(
     db_session.flush()
 
     with client:
-        response = client.post(
-            f"/api/v1/employees/{employee.id}/restore"
-        )
+        response = client.post(f"/api/v1/employees/{employee.id}/restore")
 
     assert response.status_code == 404

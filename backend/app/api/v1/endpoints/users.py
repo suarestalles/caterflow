@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -55,9 +54,7 @@ router = APIRouter(tags=["Tenant Users"])
     "/",
     response_model=TenantUserCreateResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[
-        Depends(require_permission(PermissionCode.USERS_INVITE))
-    ],
+    dependencies=[Depends(require_permission(PermissionCode.USERS_INVITE))],
 )
 def create_user_endpoint(
     payload: TenantUserCreate,
@@ -95,9 +92,7 @@ def create_user_endpoint(
 @router.get(
     "/",
     response_model=TenantUserListResponse,
-    dependencies=[
-        Depends(require_permission(PermissionCode.USERS_READ))
-    ],
+    dependencies=[Depends(require_permission(PermissionCode.USERS_READ))],
 )
 def list_users_endpoint(
     offset: int = Query(default=0, ge=0),
@@ -124,9 +119,7 @@ def list_users_endpoint(
     "/invitations",
     response_model=TenantInvitationCreateResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[
-        Depends(require_permission(PermissionCode.USERS_INVITE))
-    ],
+    dependencies=[Depends(require_permission(PermissionCode.USERS_INVITE))],
 )
 def create_invitation_endpoint(
     payload: TenantUserInviteCreate,
@@ -169,9 +162,7 @@ def create_invitation_endpoint(
 @router.patch(
     "/{membership_id}/role",
     response_model=TenantUserResponse,
-    dependencies=[
-        Depends(require_permission(PermissionCode.USERS_UPDATE))
-    ],
+    dependencies=[Depends(require_permission(PermissionCode.USERS_UPDATE))],
 )
 def update_member_role_endpoint(
     membership_id: UUID,
@@ -209,9 +200,7 @@ def update_member_role_endpoint(
 @router.delete(
     "/{membership_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[
-        Depends(require_permission(PermissionCode.USERS_DEACTIVATE))
-    ],
+    dependencies=[Depends(require_permission(PermissionCode.USERS_DEACTIVATE))],
 )
 def remove_member_endpoint(
     membership_id: UUID,
@@ -331,9 +320,7 @@ def accept_invitation_existing_user_endpoint(
 @router.post(
     "/{membership_id}/reset-temporary-password",
     response_model=TemporaryPasswordResetResponse,
-    dependencies=[
-        Depends(require_permission(PermissionCode.USERS_UPDATE))
-    ],
+    dependencies=[Depends(require_permission(PermissionCode.USERS_UPDATE))],
 )
 def reset_temporary_password_endpoint(
     membership_id: UUID,

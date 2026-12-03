@@ -1,4 +1,3 @@
-
 import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
@@ -8,7 +7,6 @@ from sqlalchemy.orm import Session
 
 from app.models.user_action_token import UserActionToken
 from app.repositories import user_action_tokens as repository
-
 
 PLATFORM_INVITATION = "platform_invitation"
 TENANT_INVITATION = "tenant_invitation"
@@ -30,9 +28,7 @@ class InvalidUserActionTokenPurposeError(Exception):
 
 
 def _hash_token(raw_token: str) -> str:
-    return hashlib.sha256(
-        raw_token.encode("utf-8")
-    ).hexdigest()
+    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
 
 
 def _generate_raw_token() -> str:
@@ -50,14 +46,10 @@ def create_user_action_token(
     invited_by_user_id: UUID | None = None,
 ) -> tuple[str, UserActionToken]:
     if purpose not in VALID_PURPOSES:
-        raise InvalidUserActionTokenPurposeError(
-            "Invalid token purpose."
-        )
+        raise InvalidUserActionTokenPurposeError("Invalid token purpose.")
 
     if purpose == TENANT_INVITATION and tenant_id is None:
-        raise InvalidUserActionTokenPurposeError(
-            "Tenant invitation requires a tenant."
-        )
+        raise InvalidUserActionTokenPurposeError("Tenant invitation requires a tenant.")
 
     if purpose != TENANT_INVITATION and tenant_id is not None:
         raise InvalidUserActionTokenPurposeError(
@@ -65,12 +57,9 @@ def create_user_action_token(
         )
 
     if expires_in.total_seconds() <= 0:
-        raise InvalidUserActionTokenPurposeError(
-            "Token expiration must be positive."
-        )
+        raise InvalidUserActionTokenPurposeError("Token expiration must be positive.")
 
     raw_token = _generate_raw_token()
-    now = datetime.now(UTC)
 
     token = UserActionToken(
         user_id=user_id,
@@ -94,9 +83,7 @@ def get_valid_user_action_token(
     purpose: str,
 ) -> UserActionToken:
     if purpose not in VALID_PURPOSES:
-        raise InvalidUserActionTokenPurposeError(
-            "Invalid token purpose."
-        )
+        raise InvalidUserActionTokenPurposeError("Invalid token purpose.")
 
     token = repository.get_valid_token(
         db=db,
@@ -106,9 +93,7 @@ def get_valid_user_action_token(
     )
 
     if token is None:
-        raise InvalidUserActionTokenError(
-            "Invalid, expired or already used token."
-        )
+        raise InvalidUserActionTokenError("Invalid, expired or already used token.")
 
     return token
 
@@ -128,9 +113,7 @@ def revoke_user_action_tokens(
     purpose: str | None = None,
 ) -> int:
     if purpose is not None and purpose not in VALID_PURPOSES:
-        raise InvalidUserActionTokenPurposeError(
-            "Invalid token purpose."
-        )
+        raise InvalidUserActionTokenPurposeError("Invalid token purpose.")
 
     return repository.revoke_user_tokens(
         db=db,
@@ -146,9 +129,7 @@ def revoke_tenant_action_tokens(
     purpose: str | None = None,
 ) -> int:
     if purpose is not None and purpose not in VALID_PURPOSES:
-        raise InvalidUserActionTokenPurposeError(
-            "Invalid token purpose."
-        )
+        raise InvalidUserActionTokenPurposeError("Invalid token purpose.")
 
     return repository.revoke_tenant_tokens(
         db=db,

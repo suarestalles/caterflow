@@ -3,24 +3,24 @@ from fastapi import APIRouter
 from app.api.v1.endpoints import (
     auth,
     clients,
-    employees,
     employee_compensation_payments,
-    events,
+    employees,
     event_staff_assignments,
-    expenses,
+    events,
     expense_payments,
+    expenses,
     financial_audit_logs,
     financial_overview,
     financial_receivables,
     health,
     menus,
-    quotes,
     payments,
     platform_memberships,
     platform_tenants,
     platform_users,
-    products,
     product_categories,
+    products,
+    quotes,
     roles,
     users,
 )
@@ -30,7 +30,9 @@ api_router = APIRouter()
 api_router.include_router(auth.router, prefix="/auth")
 api_router.include_router(clients.router, prefix="/clients")
 api_router.include_router(employees.router, prefix="/employees")
-api_router.include_router(employee_compensation_payments.router, prefix="/employee-compensation-payments")
+api_router.include_router(
+    employee_compensation_payments.router, prefix="/employee-compensation-payments"
+)
 api_router.include_router(events.router, prefix="/events")
 api_router.include_router(event_staff_assignments.router, prefix="/event-staff-assignments")
 api_router.include_router(expenses.router, prefix="/expenses")

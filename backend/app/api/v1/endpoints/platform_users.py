@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -19,11 +18,23 @@ from app.services.platform_users import (
     PlatformUserAlreadyExistsError,
     PlatformUserNotFoundError,
     PlatformUserValidationError,
+)
+from app.services.platform_users import (
     activate_user as activate_user_service,
+)
+from app.services.platform_users import (
     create_user as create_user_service,
+)
+from app.services.platform_users import (
     deactivate_user as deactivate_user_service,
+)
+from app.services.platform_users import (
     get_user as get_user_service,
+)
+from app.services.platform_users import (
     list_users as list_users_service,
+)
+from app.services.platform_users import (
     update_user as update_user_service,
 )
 
@@ -129,9 +140,7 @@ def update_user_endpoint(
     user_id: UUID,
     payload: PlatformUserUpdate,
     db: Session = Depends(get_db),
-    current_admin: PlatformAdminContext = Depends(
-        get_current_platform_admin
-    ),
+    current_admin: PlatformAdminContext = Depends(get_current_platform_admin),
 ):
     try:
         return update_user_service(
@@ -172,9 +181,7 @@ def activate_user_endpoint(
 def deactivate_user_endpoint(
     user_id: UUID,
     db: Session = Depends(get_db),
-    current_admin: PlatformAdminContext = Depends(
-        get_current_platform_admin
-    ),
+    current_admin: PlatformAdminContext = Depends(get_current_platform_admin),
 ):
     try:
         return deactivate_user_service(

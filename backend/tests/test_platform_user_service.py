@@ -1,4 +1,3 @@
-
 from sqlalchemy import select
 
 from app.models.membership import Membership
@@ -88,9 +87,7 @@ def test_create_platform_admin_without_tenant(
     user = db_session.get(User, result["id"])
 
     platform_admin = db_session.scalar(
-        select(PlatformAdmin).where(
-            PlatformAdmin.user_id == user.id
-        )
+        select(PlatformAdmin).where(PlatformAdmin.user_id == user.id)
     )
 
     assert result["is_platform_admin"] is True

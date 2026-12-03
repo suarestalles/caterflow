@@ -1,5 +1,3 @@
-
-from decimal import Decimal
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -9,8 +7,8 @@ from sqlalchemy.exc import IntegrityError
 from app.db.tenant_session import TenantSession
 from app.models.event import Event, EventStatus
 from app.models.expense import Expense
-from app.repositories import expenses as expense_repository
 from app.repositories import expense_payments as expense_payment_repository
+from app.repositories import expenses as expense_repository
 from app.schemas.expense import ExpenseCreate, ExpenseUpdate
 from app.schemas.financial_audit_log import (
     FinancialAuditEntityType,
@@ -119,11 +117,7 @@ def update(
     recorded_by_user_id: UUID | None = None,
 ) -> Expense:
     try:
-        stmt = (
-            select(Expense)
-            .where(Expense.id == expense_id)
-            .with_for_update()
-        )
+        stmt = select(Expense).where(Expense.id == expense_id).with_for_update()
         expense = db.scalar(stmt)
 
         if expense is None:
@@ -153,14 +147,9 @@ def update(
             )
 
         if amount_changed and expense.event_id is not None:
-            event = db.scalar(
-                select(Event).where(Event.id == expense.event_id)
-            )
+            event = db.scalar(select(Event).where(Event.id == expense.event_id))
 
-            if (
-                event is not None
-                and event.status == EventStatus.COMPLETED.value
-            ):
+            if event is not None and event.status == EventStatus.COMPLETED.value:
                 normalized_reason = reason.strip() if reason else ""
 
                 if not normalized_reason:

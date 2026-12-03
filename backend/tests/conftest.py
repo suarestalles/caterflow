@@ -1,14 +1,28 @@
+from collections.abc import Generator
+from itertools import count
+from uuid import uuid4
 
 import pytest
-from itertools import count
-from sqlalchemy import create_engine
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, select
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
+from app.api.v1.deps import (
+    AuthContext,
+    get_auth_context,
+    get_current_tenant_db,
+)
 from app.core.config import settings
+from app.core.permissions import PermissionCode
 from app.db.base import Base
+from app.db.tenant_session import TenantSession
+from app.main import app
 from app.models.membership import Membership
+from app.models.membership_role import MembershipRole
+from app.models.permission import Permission
 from app.models.role import Role
+from app.models.role_permission import RolePermission
 from app.models.tenant import Tenant
 from app.models.user import User
 
@@ -139,3 +153,85 @@ def membership_factory(db_session):
         return membership
 
     return factory
+
+
+@pytest.fixture
+def api_client_factory(
+    db_session,
+    tenant_factory,
+    user_factory,
+    membership_factory,
+) -> Generator:
+    def create(
+        permission_codes: list[PermissionCode] | None = None,
+    ) -> tuple[TestClient, Tenant, User]:
+        tenant = tenant_factory()
+        user = user_factory()
+        membership = membership_factory(tenant, user)
+
+        role = Role(
+            tenant_id=tenant.id,
+            name="API Test Role",
+            is_system=False,
+        )
+        db_session.add(role)
+        db_session.flush()
+
+        db_session.add(
+            MembershipRole(
+                tenant_id=tenant.id,
+                membership_id=membership.id,
+                role_id=role.id,
+            )
+        )
+
+        for permission_code in permission_codes or []:
+            code = permission_code.value
+
+            permission = db_session.scalar(select(Permission).where(Permission.code == code))
+
+            if permission is None:
+                permission = Permission(
+                    code=code,
+                    description=f"Test permission: {code}",
+                )
+                db_session.add(permission)
+                db_session.flush()
+
+            db_session.add(
+                RolePermission(
+                    tenant_id=tenant.id,
+                    role_id=role.id,
+                    permission_id=permission.id,
+                )
+            )
+
+        db_session.flush()
+
+        def override_auth_context() -> AuthContext:
+            return AuthContext(
+                user=user,
+                tenant_id=tenant.id,
+                session_id=uuid4(),
+            )
+
+        def override_tenant_db():
+            tenant_db = TenantSession(
+                bind=db_session.connection(),
+                join_transaction_mode="create_savepoint",
+                tenant_id=tenant.id,
+            )
+
+            try:
+                yield tenant_db
+            finally:
+                tenant_db.close()
+
+        app.dependency_overrides[get_auth_context] = override_auth_context
+        app.dependency_overrides[get_current_tenant_db] = override_tenant_db
+
+        return TestClient(app), tenant, user
+
+    yield create
+
+    app.dependency_overrides.clear()

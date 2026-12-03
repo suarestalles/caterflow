@@ -1,5 +1,3 @@
-
-from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -12,11 +10,7 @@ from app.models.quote_item import QuoteItem
 
 
 def get_quote_by_id(db: Session, *, quote_id: UUID) -> Quote | None:
-    statement = (
-        select(Quote)
-        .options(selectinload(Quote.items))
-        .where(Quote.id == quote_id)
-    )
+    statement = select(Quote).options(selectinload(Quote.items)).where(Quote.id == quote_id)
     return db.scalar(statement)
 
 
@@ -51,9 +45,7 @@ def list_quotes(
     if status:
         statement = statement.where(Quote.status == status)
 
-    count_statement = select(func.count()).select_from(
-        statement.order_by(None).subquery()
-    )
+    count_statement = select(func.count()).select_from(statement.order_by(None).subquery())
     total = db.scalar(count_statement) or 0
 
     statement = (

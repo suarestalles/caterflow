@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from sqlalchemy import select
@@ -78,9 +77,6 @@ def get_by_quote_id(
 def list_all(
     db: TenantSession,
 ) -> list[PaymentSchedule]:
-    stmt = (
-        select(PaymentSchedule)
-        .order_by(PaymentSchedule.created_at.desc())
-    )
+    stmt = select(PaymentSchedule).order_by(PaymentSchedule.created_at.desc())
 
     return list(db.scalars(stmt).all())

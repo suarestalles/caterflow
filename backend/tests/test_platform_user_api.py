@@ -1,4 +1,3 @@
-
 from collections.abc import Generator
 
 import pytest
@@ -35,9 +34,7 @@ def platform_api_client_factory(db_session, user_factory):
             )
 
         app.dependency_overrides[get_db] = override_db
-        app.dependency_overrides[
-            get_current_platform_admin
-        ] = override_platform_admin
+        app.dependency_overrides[get_current_platform_admin] = override_platform_admin
 
         return TestClient(app), admin
 

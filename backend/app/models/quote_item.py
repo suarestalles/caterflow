@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 from uuid import UUID
 
@@ -13,6 +12,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, foreign, mapped_column, relationship
 
 from app.models.abstract import Abstract
+from app.models.quote import Quote
 from app.models.tenant_scoped import TenantScoped
 
 
@@ -88,8 +88,7 @@ class QuoteItem(Abstract, TenantScoped):
         "Quote",
         back_populates="items",
         primaryjoin=lambda: (
-            (Quote.id == foreign(QuoteItem.quote_id))
-            & (Quote.tenant_id == QuoteItem.tenant_id)
+            (Quote.id == foreign(QuoteItem.quote_id)) & (Quote.tenant_id == QuoteItem.tenant_id)
         ),
     )
 
@@ -108,13 +107,7 @@ class QuoteItem(Abstract, TenantScoped):
     menu = relationship(
         "Menu",
         primaryjoin=(
-            "and_("
-            "foreign(QuoteItem.menu_id) == Menu.id, "
-            "QuoteItem.tenant_id == Menu.tenant_id"
-            ")"
+            "and_(foreign(QuoteItem.menu_id) == Menu.id, QuoteItem.tenant_id == Menu.tenant_id)"
         ),
         foreign_keys="QuoteItem.menu_id",
     )
-
-
-from app.models.quote import Quote

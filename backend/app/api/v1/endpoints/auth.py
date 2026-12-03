@@ -84,7 +84,7 @@ def login(
                 for tenant in tenants
             ],
         )
-    
+
     tenant = tenants[0]
 
     access_token, refresh_token = create_session_tokens(
@@ -98,8 +98,6 @@ def login(
         access_token=access_token,
         refresh_token=refresh_token,
     )
-
-
 
 
 @router.post("/platform/login", response_model=TokenResponse)
@@ -173,6 +171,7 @@ def select_tenant_endpoint(
         access_token=access_token,
         refresh_token=refresh_token,
     )
+
 
 @router.post(
     "/switch-tenant",
@@ -260,9 +259,7 @@ def get_tenant_session(
     auth: AuthContext = Depends(get_auth_context),
     db: Session = Depends(get_db),
 ) -> TenantSessionResponse:
-    tenant = db.scalar(
-        select(Tenant).where(Tenant.id == auth.tenant_id)
-    )
+    tenant = db.scalar(select(Tenant).where(Tenant.id == auth.tenant_id))
 
     if tenant is None:
         raise HTTPException(
@@ -280,7 +277,7 @@ def get_tenant_session(
             id=auth.user.id,
             full_name=auth.user.full_name,
             email=auth.user.email,
-            must_change_password=auth.user.must_change_password
+            must_change_password=auth.user.must_change_password,
         ),
         tenant=TenantSessionInfo(
             id=tenant.id,

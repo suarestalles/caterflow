@@ -1,6 +1,5 @@
-
-from datetime import UTC, datetime, timedelta
 import hashlib
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import pytest
@@ -18,7 +17,7 @@ from app.services.refresh_tokens import (
     create_session_tokens,
     revoke_refresh_token,
     rotate_refresh_token,
-    switch_session_tokens
+    switch_session_tokens,
 )
 
 
@@ -67,17 +66,16 @@ def test_rotate_refresh_token_success(db_session):
 
     payload = decode_access_token(access_token)
 
-    original_refresh = db_session.query(RefreshToken).filter_by(
-        token_hash=hashlib.sha256(
-            old_token.encode("utf-8")
-        ).hexdigest()
-    ).one()
+    original_refresh = (
+        db_session.query(RefreshToken)
+        .filter_by(token_hash=hashlib.sha256(old_token.encode("utf-8")).hexdigest())
+        .one()
+    )
 
     assert payload["sid"] == str(original_refresh.family_id)
     assert payload["sub"] == str(user.id)
     assert payload["tenant_id"] == str(tenant.id)
     assert new_token != old_token
-
 
     new_access_token, another_token = rotate_refresh_token(
         db_session,
@@ -151,10 +149,14 @@ def test_refresh_rejects_inactive_user(db_session):
 def test_refresh_rejects_removed_tenant_membership(db_session):
     user, tenant, raw_token = create_tenant_session(db_session)
 
-    membership = db_session.query(Membership).filter_by(
-        user_id=user.id,
-        tenant_id=tenant.id,
-    ).one()
+    membership = (
+        db_session.query(Membership)
+        .filter_by(
+            user_id=user.id,
+            tenant_id=tenant.id,
+        )
+        .one()
+    )
 
     db_session.delete(membership)
     db_session.flush()
@@ -186,11 +188,11 @@ def test_refresh_rejects_revoked_platform_admin(db_session):
 def test_refresh_rejects_expired_token(db_session):
     _, _, raw_token = create_tenant_session(db_session)
 
-    stored_token = db_session.query(RefreshToken).filter_by(
-        token_hash=__import__("hashlib").sha256(
-            raw_token.encode("utf-8")
-        ).hexdigest()
-    ).one()
+    stored_token = (
+        db_session.query(RefreshToken)
+        .filter_by(token_hash=__import__("hashlib").sha256(raw_token.encode("utf-8")).hexdigest())
+        .one()
+    )
 
     stored_token.expires_at = datetime.now(UTC) - timedelta(days=1)
     db_session.flush()
@@ -227,18 +229,18 @@ def test_switch_session_tokens_revokes_old_family_and_creates_new_one(
 
     new_payload = decode_access_token(new_access_token)
 
-    old_family = db_session.query(RefreshToken).filter(
-        RefreshToken.family_id == old_family_id
-    ).all()
+    old_family = (
+        db_session.query(RefreshToken).filter(RefreshToken.family_id == old_family_id).all()
+    )
 
     assert old_family
     assert all(token.revoked_at is not None for token in old_family)
 
-    new_refresh = db_session.query(RefreshToken).filter_by(
-        token_hash=hashlib.sha256(
-            new_refresh_token.encode("utf-8")
-        ).hexdigest()
-    ).one()
+    new_refresh = (
+        db_session.query(RefreshToken)
+        .filter_by(token_hash=hashlib.sha256(new_refresh_token.encode("utf-8")).hexdigest())
+        .one()
+    )
 
     assert new_refresh.tenant_id == new_tenant.id
     assert new_payload["tenant_id"] == str(new_tenant.id)
@@ -266,9 +268,7 @@ def test_switch_session_tokens_rolls_back_if_new_token_creation_fails(
         tenant_id=current_tenant.id,
     )
 
-    old_family_id = UUID(
-        decode_access_token(old_access_token)["sid"]
-    )
+    old_family_id = UUID(decode_access_token(old_access_token)["sid"])
 
     def fail_token_generation():
         raise RuntimeError("Token generation failed")
@@ -290,9 +290,9 @@ def test_switch_session_tokens_rolls_back_if_new_token_creation_fails(
 
     db_session.expire_all()
 
-    old_family = db_session.query(RefreshToken).filter(
-        RefreshToken.family_id == old_family_id
-    ).all()
+    old_family = (
+        db_session.query(RefreshToken).filter(RefreshToken.family_id == old_family_id).all()
+    )
 
     assert old_family
     assert all(token.revoked_at is None for token in old_family)

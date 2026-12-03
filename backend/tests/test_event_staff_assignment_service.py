@@ -7,8 +7,7 @@ import pytest
 from app.db.tenant_session import TenantSession
 from app.models.client import Client
 from app.models.employee import Employee
-from app.models.event import Event, EventStatus
-from app.models.event_staff_assignment import EventStaffAssignment
+from app.models.event import Event
 from app.models.tenant import Tenant
 from app.services import event_staff_assignments as assignment_service
 from app.services.event_staff_assignments import (
@@ -193,12 +192,8 @@ def test_get_assignment_and_list_assignments(db_session):
         created = assignment_service.create_event_staff_assignment(
             tenant_db, data=assignment_data(event.id, employee.id)
         )
-        found = assignment_service.get_event_staff_assignment(
-            tenant_db, assignment_id=created.id
-        )
-        items, total = assignment_service.list_event_staff_assignments(
-            tenant_db, event_id=event.id
-        )
+        found = assignment_service.get_event_staff_assignment(tenant_db, assignment_id=created.id)
+        items, total = assignment_service.list_event_staff_assignments(tenant_db, event_id=event.id)
         assert found.id == created.id
         assert total == 1
         assert len(items) == 1
@@ -208,9 +203,7 @@ def test_get_nonexistent_assignment_fails(db_session):
     tenant = create_tenant(db_session)
     with create_tenant_session(db_session, tenant.id) as tenant_db:
         with pytest.raises(EventStaffAssignmentNotFoundError):
-            assignment_service.get_event_staff_assignment(
-                tenant_db, assignment_id=uuid4()
-            )
+            assignment_service.get_event_staff_assignment(tenant_db, assignment_id=uuid4())
 
 
 def test_update_assignment_recalculates_hourly_compensation(db_session):

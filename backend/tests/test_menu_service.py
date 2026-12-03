@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 from uuid import uuid4
 
@@ -6,7 +5,6 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.db.tenant_session import TenantSession
-from app.models.menu import Menu
 from app.models.product import Product
 from app.models.tenant import Tenant
 from app.services.menus import (

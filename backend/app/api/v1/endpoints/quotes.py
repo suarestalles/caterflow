@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -12,8 +11,8 @@ from app.schemas.quote import (
     QuoteCreate,
     QuoteListResponse,
     QuoteResponse,
+    QuoteStatusUpdate,
     QuoteUpdate,
-    QuoteStatusUpdate
 )
 from app.services import quotes as quote_service
 from app.services.quotes import (

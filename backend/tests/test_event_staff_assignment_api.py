@@ -1,4 +1,3 @@
-
 from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
@@ -73,9 +72,7 @@ def assign_permissions(
 
     for permission_code in permission_codes:
         code = permission_code.value
-        permission = db_session.scalar(
-            select(Permission).where(Permission.code == code)
-        )
+        permission = db_session.scalar(select(Permission).where(Permission.code == code))
 
         if permission is None:
             permission = Permission(
@@ -115,11 +112,7 @@ def api_client_factory(db_session, permissions=None):
     )
 
     def override_auth_context():
-        return AuthContext(
-            user=user,
-            tenant_id=tenant.id,
-            session_id=uuid4()
-        )
+        return AuthContext(user=user, tenant_id=tenant.id, session_id=uuid4())
 
     def override_tenant_db():
         tenant_db = TenantSession(
@@ -255,9 +248,7 @@ def test_create_fixed_assignment_returns_201(
         )
 
     assert response.status_code == 201
-    assert Decimal(response.json()["planned_compensation"]) == Decimal(
-        "150.00"
-    )
+    assert Decimal(response.json()["planned_compensation"]) == Decimal("150.00")
 
 
 def test_create_assignment_with_nonexistent_employee_returns_404(
@@ -494,9 +485,7 @@ def test_assignment_status_can_be_confirmed_and_completed(
 
     assert completed.status_code == 200
     assert completed.json()["status"] == "completed"
-    assert Decimal(completed.json()["actual_compensation"]) == Decimal(
-        "75.00"
-    )
+    assert Decimal(completed.json()["actual_compensation"]) == Decimal("75.00")
 
 
 def test_assignment_can_be_cancelled(
@@ -571,9 +560,7 @@ def test_completed_assignment_financial_correction_is_audited(
 
         assert correction.status_code == 200
         assert Decimal(correction.json()["actual_hours"]) == Decimal("7.00")
-        assert Decimal(correction.json()["actual_compensation"]) == Decimal(
-            "87.50"
-        )
+        assert Decimal(correction.json()["actual_compensation"]) == Decimal("87.50")
 
         logs = db_session.scalars(
             select(FinancialAuditLog).where(
@@ -600,12 +587,9 @@ def test_completed_assignment_financial_correction_is_audited(
         for log in logs:
             assert log.event_id == event.id
             assert log.recorded_by_user_id == user.id
-            assert log.reason == (
-                "The employee worked one additional hour."
-            )
+            assert log.reason == ("The employee worked one additional hour.")
     finally:
         app.dependency_overrides.clear()
-
 
 
 def test_completed_assignment_correction_without_finance_permission_returns_403(
@@ -657,7 +641,6 @@ def test_completed_assignment_correction_without_finance_permission_returns_403(
         app.dependency_overrides.clear()
 
 
-
 def test_completed_assignment_correction_without_reason_returns_422(
     db_session,
 ):
@@ -703,7 +686,6 @@ def test_completed_assignment_correction_without_reason_returns_422(
         assert correction.status_code == 422
     finally:
         app.dependency_overrides.clear()
-
 
 
 def test_completed_assignment_rejects_non_financial_changes(db_session):

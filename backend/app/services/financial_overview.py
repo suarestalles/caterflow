@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 
 from sqlalchemy import case, func, select
@@ -36,84 +35,90 @@ from app.models.payment_schedule import (
 from app.models.quote import Quote, QuoteStatus
 from app.schemas.financial_overview import FinancialOverviewRead
 
-
 ZERO = Decimal("0.00")
 
 
 def get_financial_overview(
     db: TenantSession,
 ) -> FinancialOverviewRead:
-    accepted_event_ids = (
-        select(Quote.event_id)
-        .where(
-            Quote.status == QuoteStatus.ACCEPTED.value,
-            Quote.event_id.is_not(None),
-        )
+    accepted_event_ids = select(Quote.event_id).where(
+        Quote.status == QuoteStatus.ACCEPTED.value,
+        Quote.event_id.is_not(None),
     )
 
-    contracted_revenue = db.scalar(
-        select(
-            func.coalesce(
-                func.sum(Quote.total_amount),
-                ZERO,
+    contracted_revenue = (
+        db.scalar(
+            select(
+                func.coalesce(
+                    func.sum(Quote.total_amount),
+                    ZERO,
+                )
+            ).where(
+                Quote.status == QuoteStatus.ACCEPTED.value,
+                Quote.event_id.is_not(None),
             )
-        ).where(
-            Quote.status == QuoteStatus.ACCEPTED.value,
-            Quote.event_id.is_not(None),
         )
-    ) or ZERO
-
-    additional_revenue = db.scalar(
-        select(
-            func.coalesce(
-                func.sum(EventFinancialAdjustment.amount),
-                ZERO,
-            )
-        ).where(
-            EventFinancialAdjustment.event_id.in_(accepted_event_ids),
-            EventFinancialAdjustment.adjustment_type
-            == FinancialAdjustmentType.ADDITIONAL.value,
-        )
-    ) or ZERO
-
-    discount_amount = db.scalar(
-        select(
-            func.coalesce(
-                func.sum(EventFinancialAdjustment.amount),
-                ZERO,
-            )
-        ).where(
-            EventFinancialAdjustment.event_id.in_(accepted_event_ids),
-            EventFinancialAdjustment.adjustment_type
-            == FinancialAdjustmentType.DISCOUNT.value,
-        )
-    ) or ZERO
-
-    adjusted_revenue = (
-        contracted_revenue
-        + additional_revenue
-        - discount_amount
+        or ZERO
     )
 
-    received_gross = db.scalar(
-        select(
-            func.coalesce(
-                func.sum(Payment.amount),
-                ZERO,
+    additional_revenue = (
+        db.scalar(
+            select(
+                func.coalesce(
+                    func.sum(EventFinancialAdjustment.amount),
+                    ZERO,
+                )
+            ).where(
+                EventFinancialAdjustment.event_id.in_(accepted_event_ids),
+                EventFinancialAdjustment.adjustment_type
+                == FinancialAdjustmentType.ADDITIONAL.value,
             )
         )
-    ) or ZERO
+        or ZERO
+    )
 
-    refunded_amount = db.scalar(
-        select(
-            func.coalesce(
-                func.sum(PaymentRefund.amount),
-                ZERO,
+    discount_amount = (
+        db.scalar(
+            select(
+                func.coalesce(
+                    func.sum(EventFinancialAdjustment.amount),
+                    ZERO,
+                )
+            ).where(
+                EventFinancialAdjustment.event_id.in_(accepted_event_ids),
+                EventFinancialAdjustment.adjustment_type == FinancialAdjustmentType.DISCOUNT.value,
             )
-        ).where(
-            PaymentRefund.status == PaymentRefundStatus.COMPLETED,
         )
-    ) or ZERO
+        or ZERO
+    )
+
+    adjusted_revenue = contracted_revenue + additional_revenue - discount_amount
+
+    received_gross = (
+        db.scalar(
+            select(
+                func.coalesce(
+                    func.sum(Payment.amount),
+                    ZERO,
+                )
+            )
+        )
+        or ZERO
+    )
+
+    refunded_amount = (
+        db.scalar(
+            select(
+                func.coalesce(
+                    func.sum(PaymentRefund.amount),
+                    ZERO,
+                )
+            ).where(
+                PaymentRefund.status == PaymentRefundStatus.COMPLETED,
+            )
+        )
+        or ZERO
+    )
 
     received_net = received_gross - refunded_amount
 
@@ -153,25 +158,19 @@ def get_financial_overview(
     discount_allocations = (
         select(
             func.coalesce(
-                func.sum(
-                    EventFinancialAdjustmentAllocation.allocated_amount
-                ),
+                func.sum(EventFinancialAdjustmentAllocation.allocated_amount),
                 ZERO,
             )
         )
         .where(
-            EventFinancialAdjustmentAllocation.installment_id
-            == PaymentInstallment.id,
+            EventFinancialAdjustmentAllocation.installment_id == PaymentInstallment.id,
         )
         .correlate(PaymentInstallment)
         .scalar_subquery()
     )
 
     installment_outstanding = (
-        PaymentInstallment.amount
-        - payment_total
-        + refund_total
-        - discount_allocations
+        PaymentInstallment.amount - payment_total + refund_total - discount_allocations
     )
 
     installment_outstanding = case(
@@ -179,112 +178,117 @@ def get_financial_overview(
         else_=ZERO,
     )
 
-    scheduled_receivables = db.scalar(
-        select(
-            func.coalesce(
-                func.sum(installment_outstanding),
-                ZERO,
+    scheduled_receivables = (
+        db.scalar(
+            select(
+                func.coalesce(
+                    func.sum(installment_outstanding),
+                    ZERO,
+                )
+            )
+            .join(
+                PaymentSchedule,
+                PaymentSchedule.id == PaymentInstallment.payment_schedule_id,
+            )
+            .where(
+                PaymentSchedule.status == PaymentScheduleStatus.ACTIVE,
+                PaymentInstallment.status != InstallmentStatus.CANCELLED,
             )
         )
-        .join(
-            PaymentSchedule,
-            PaymentSchedule.id
-            == PaymentInstallment.payment_schedule_id,
-        )
-        .where(
-            PaymentSchedule.status == PaymentScheduleStatus.ACTIVE,
-            PaymentInstallment.status != InstallmentStatus.CANCELLED,
-        )
-    ) or ZERO
-
-    # Accepted quotes without a payment schedule remain fully outstanding.
-    unscheduled_receivables = db.scalar(
-        select(
-            func.coalesce(
-                func.sum(Quote.total_amount),
-                ZERO,
-            )
-        )
-        .where(
-            Quote.status == QuoteStatus.ACCEPTED.value,
-            Quote.event_id.is_not(None),
-            ~Quote.id.in_(
-                select(PaymentSchedule.quote_id)
-            ),
-        )
-    ) or ZERO
-
-    outstanding_receivables = (
-        scheduled_receivables + unscheduled_receivables
+        or ZERO
     )
 
-    expenses_total = db.scalar(
-        select(
-            func.coalesce(
-                func.sum(Expense.amount),
-                ZERO,
+    # Accepted quotes without a payment schedule remain fully outstanding.
+    unscheduled_receivables = (
+        db.scalar(
+            select(
+                func.coalesce(
+                    func.sum(Quote.total_amount),
+                    ZERO,
+                )
+            ).where(
+                Quote.status == QuoteStatus.ACCEPTED.value,
+                Quote.event_id.is_not(None),
+                ~Quote.id.in_(select(PaymentSchedule.quote_id)),
             )
         )
-    ) or ZERO
+        or ZERO
+    )
 
-    expenses_paid = db.scalar(
-        select(
-            func.coalesce(
-                func.sum(ExpensePayment.amount),
-                ZERO,
+    outstanding_receivables = scheduled_receivables + unscheduled_receivables
+
+    expenses_total = (
+        db.scalar(
+            select(
+                func.coalesce(
+                    func.sum(Expense.amount),
+                    ZERO,
+                )
             )
         )
-    ) or ZERO
+        or ZERO
+    )
+
+    expenses_paid = (
+        db.scalar(
+            select(
+                func.coalesce(
+                    func.sum(ExpensePayment.amount),
+                    ZERO,
+                )
+            )
+        )
+        or ZERO
+    )
 
     expenses_outstanding = expenses_total - expenses_paid
 
-    staff_cost_total = db.scalar(
-        select(
-            func.coalesce(
-                func.sum(EventStaffAssignment.actual_compensation),
-                ZERO,
+    staff_cost_total = (
+        db.scalar(
+            select(
+                func.coalesce(
+                    func.sum(EventStaffAssignment.actual_compensation),
+                    ZERO,
+                )
+            ).where(
+                EventStaffAssignment.status == EventStaffAssignmentStatus.COMPLETED.value,
+                EventStaffAssignment.actual_compensation.is_not(None),
             )
-        ).where(
-            EventStaffAssignment.status
-            == EventStaffAssignmentStatus.COMPLETED.value,
-            EventStaffAssignment.actual_compensation.is_not(None),
         )
-    ) or ZERO
+        or ZERO
+    )
 
-    staff_cost_estimated = db.scalar(
-        select(
-            func.coalesce(
-                func.sum(EventStaffAssignment.planned_compensation),
-                ZERO,
+    staff_cost_estimated = (
+        db.scalar(
+            select(
+                func.coalesce(
+                    func.sum(EventStaffAssignment.planned_compensation),
+                    ZERO,
+                )
+            ).where(
+                EventStaffAssignment.status.in_(["assigned", "confirmed"]),
             )
-        ).where(
-            EventStaffAssignment.status.in_(["assigned", "confirmed"]),
         )
-    ) or ZERO
+        or ZERO
+    )
 
-    staff_paid = db.scalar(
-        select(
-            func.coalesce(
-                func.sum(EmployeeCompensationPayment.amount),
-                ZERO,
+    staff_paid = (
+        db.scalar(
+            select(
+                func.coalesce(
+                    func.sum(EmployeeCompensationPayment.amount),
+                    ZERO,
+                )
             )
         )
-    ) or ZERO
+        or ZERO
+    )
 
     staff_outstanding = staff_cost_total - staff_paid
 
-    realized_result = (
-        received_net
-        - expenses_paid
-        - staff_paid
-    )
+    realized_result = received_net - expenses_paid - staff_paid
 
-    projected_result = (
-        adjusted_revenue
-        - expenses_total
-        - staff_cost_total
-        - staff_cost_estimated
-    )
+    projected_result = adjusted_revenue - expenses_total - staff_cost_total - staff_cost_estimated
 
     return FinancialOverviewRead(
         contracted_revenue=contracted_revenue,

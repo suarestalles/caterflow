@@ -1,5 +1,4 @@
-
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from app.db.tenant_session import TenantSession
 from app.models.client import Client
@@ -118,7 +117,6 @@ def test_get_event_by_id_returns_none_for_another_tenant(db_session):
         tenant_db.close()
 
 
-
 def test_list_events_returns_only_current_tenant_events(db_session):
     tenant, client = create_tenant_and_client(db_session)
 
@@ -172,7 +170,6 @@ def test_list_events_returns_only_current_tenant_events(db_session):
         first_tenant_db.close()
 
 
-
 def test_list_events_applies_pagination(db_session):
     tenant, client = create_tenant_and_client(db_session)
     tenant_db = create_tenant_session(db_session, tenant.id)
@@ -222,6 +219,7 @@ def test_list_events_filters_by_name(db_session):
         assert items[0].name == "Wedding Reception"
     finally:
         tenant_db.close()
+
 
 def test_list_events_filters_by_client_and_status(db_session):
     tenant, client = create_tenant_and_client(db_session)
@@ -273,7 +271,6 @@ def test_list_events_filters_by_client_and_status(db_session):
 
     finally:
         tenant_db.close()
-
 
 
 def test_list_events_filters_by_start_date(db_session):

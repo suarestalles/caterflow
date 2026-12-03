@@ -1,4 +1,3 @@
-
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
@@ -145,8 +144,7 @@ class Expense(Abstract, TenantScoped):
         "Event",
         back_populates="expenses",
         primaryjoin=lambda: (
-            (Event.id == foreign(Expense.event_id))
-            & (Event.tenant_id == Expense.tenant_id)
+            (Event.id == foreign(Expense.event_id)) & (Event.tenant_id == Expense.tenant_id)
         ),
     )
 

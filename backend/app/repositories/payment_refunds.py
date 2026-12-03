@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from sqlalchemy import select
@@ -64,8 +63,7 @@ def list_by_event_id(
         )
         .join(
             PaymentSchedule,
-            PaymentInstallment.payment_schedule_id
-            == PaymentSchedule.id,
+            PaymentInstallment.payment_schedule_id == PaymentSchedule.id,
         )
         .where(PaymentSchedule.event_id == event_id)
         .order_by(PaymentRefund.created_at.desc())

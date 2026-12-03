@@ -1,19 +1,18 @@
-
 from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
 from app.models.employee import Employee
-from app.models.event import Event, EventStatus
+from app.models.event import EventStatus
 from app.models.event_staff_assignment import (
     CompensationType,
     EventStaffAssignment,
     EventStaffAssignmentStatus,
 )
 from app.repositories import employees as employee_repository
-from app.repositories import events as event_repository
 from app.repositories import event_staff_assignments as assignment_repository
+from app.repositories import events as event_repository
 from app.schemas.financial_audit_log import (
     FinancialAuditEntityType,
     FinancialAuditLogCreate,
@@ -79,9 +78,7 @@ def get_event_staff_assignment(
     )
 
     if assignment is None:
-        raise EventStaffAssignmentNotFoundError(
-            "Event staff assignment not found."
-        )
+        raise EventStaffAssignmentNotFoundError("Event staff assignment not found.")
 
     return assignment
 
@@ -103,12 +100,10 @@ def create_event_staff_assignment(
         employee_id=assignment_data["employee_id"],
     )
 
-    existing_assignment = (
-        assignment_repository.get_event_staff_assignment_by_employee(
-            db,
-            event_id=assignment_data["event_id"],
-            employee_id=assignment_data["employee_id"],
-        )
+    existing_assignment = assignment_repository.get_event_staff_assignment_by_employee(
+        db,
+        event_id=assignment_data["event_id"],
+        employee_id=assignment_data["employee_id"],
     )
 
     if existing_assignment is not None:
@@ -134,14 +129,10 @@ def create_event_staff_assignment(
             "Provide compensation type and rate for this assignment."
         )
 
-    compensation_type = _normalize_compensation_type(
-        compensation_type
-    )
+    compensation_type = _normalize_compensation_type(compensation_type)
 
     if compensation_rate <= Decimal("0"):
-        raise InvalidEventStaffAssignmentDataError(
-            "Compensation rate must be greater than zero."
-        )
+        raise InvalidEventStaffAssignmentDataError("Compensation rate must be greater than zero.")
 
     assignment_data["compensation_type"] = compensation_type
     assignment_data["compensation_rate"] = compensation_rate
@@ -168,7 +159,6 @@ def create_event_staff_assignment(
         raise
 
 
-
 def update_event_staff_assignment(
     db: Session,
     *,
@@ -186,18 +176,12 @@ def update_event_staff_assignment(
     reason = updated_data.pop("reason", None)
 
     if not updated_data:
-        raise InvalidEventStaffAssignmentDataError(
-            "At least one field must be provided."
-        )
+        raise InvalidEventStaffAssignmentDataError("At least one field must be provided.")
 
-    is_completed = (
-        assignment.status == EventStaffAssignmentStatus.COMPLETED.value
-    )
+    is_completed = assignment.status == EventStaffAssignmentStatus.COMPLETED.value
 
     if assignment.status == EventStaffAssignmentStatus.CANCELLED.value:
-        raise InvalidEventStaffAssignmentDataError(
-            "Cancelled assignments cannot be modified."
-        )
+        raise InvalidEventStaffAssignmentDataError("Cancelled assignments cannot be modified.")
 
     financial_fields = {
         "actual_hours",
@@ -214,8 +198,7 @@ def update_event_staff_assignment(
 
         if not set(updated_data).issubset(financial_fields):
             raise InvalidEventStaffAssignmentDataError(
-                "Only financial fields can be corrected "
-                "on completed assignments."
+                "Only financial fields can be corrected on completed assignments."
             )
 
         if not isinstance(reason, str) or not reason.strip():
@@ -239,33 +222,16 @@ def update_event_staff_assignment(
         updated_data["status"] = new_status
 
     if "position" in updated_data and updated_data["position"] is None:
-        raise InvalidEventStaffAssignmentDataError(
-            "Assignment position cannot be null."
-        )
+        raise InvalidEventStaffAssignmentDataError("Assignment position cannot be null.")
 
-    if (
-        "planned_hours" in updated_data
-        and updated_data["planned_hours"] is None
-    ):
-        raise InvalidEventStaffAssignmentDataError(
-            "Planned hours cannot be null."
-        )
+    if "planned_hours" in updated_data and updated_data["planned_hours"] is None:
+        raise InvalidEventStaffAssignmentDataError("Planned hours cannot be null.")
 
-    if (
-        "compensation_type" in updated_data
-        and updated_data["compensation_type"] is None
-    ):
-        raise InvalidEventStaffAssignmentDataError(
-            "Compensation type cannot be null."
-        )
+    if "compensation_type" in updated_data and updated_data["compensation_type"] is None:
+        raise InvalidEventStaffAssignmentDataError("Compensation type cannot be null.")
 
-    if (
-        "compensation_rate" in updated_data
-        and updated_data["compensation_rate"] is None
-    ):
-        raise InvalidEventStaffAssignmentDataError(
-            "Compensation rate cannot be null."
-        )
+    if "compensation_rate" in updated_data and updated_data["compensation_rate"] is None:
+        raise InvalidEventStaffAssignmentDataError("Compensation rate cannot be null.")
 
     planned_hours = updated_data.get(
         "planned_hours",
@@ -291,18 +257,13 @@ def update_event_staff_assignment(
         "compensation_rate",
         "compensation_type",
     }.intersection(updated_data) and not is_completed:
-        updated_data["planned_compensation"] = (
-            _calculate_planned_compensation(
-                planned_hours=planned_hours,
-                compensation_rate=compensation_rate,
-                compensation_type=compensation_type,
-            )
+        updated_data["planned_compensation"] = _calculate_planned_compensation(
+            planned_hours=planned_hours,
+            compensation_rate=compensation_rate,
+            compensation_type=compensation_type,
         )
 
-    if (
-        updated_data.get("status")
-        == EventStaffAssignmentStatus.COMPLETED.value
-    ):
+    if updated_data.get("status") == EventStaffAssignmentStatus.COMPLETED.value:
         actual_hours = updated_data.get(
             "actual_hours",
             assignment.actual_hours,
@@ -314,25 +275,20 @@ def update_event_staff_assignment(
             )
 
         if "actual_compensation" not in updated_data:
-            updated_data["actual_compensation"] = (
-                _calculate_actual_compensation(
-                    actual_hours=actual_hours,
-                    compensation_rate=compensation_rate,
-                    compensation_type=compensation_type,
-                )
+            updated_data["actual_compensation"] = _calculate_actual_compensation(
+                actual_hours=actual_hours,
+                compensation_rate=compensation_rate,
+                compensation_type=compensation_type,
             )
 
     audit_changes = []
 
     if is_completed:
-        if (
-            {
-                "actual_hours",
-                "compensation_rate",
-                "compensation_type",
-            }.intersection(updated_data)
-            and "actual_compensation" not in updated_data
-        ):
+        if {
+            "actual_hours",
+            "compensation_rate",
+            "compensation_type",
+        }.intersection(updated_data) and "actual_compensation" not in updated_data:
             actual_hours = updated_data.get(
                 "actual_hours",
                 assignment.actual_hours,
@@ -341,12 +297,10 @@ def update_event_staff_assignment(
             if actual_hours is None:
                 actual_hours = Decimal("0")
 
-            updated_data["actual_compensation"] = (
-                _calculate_actual_compensation(
-                    actual_hours=actual_hours,
-                    compensation_rate=compensation_rate,
-                    compensation_type=compensation_type,
-                )
+            updated_data["actual_compensation"] = _calculate_actual_compensation(
+                actual_hours=actual_hours,
+                compensation_rate=compensation_rate,
+                compensation_type=compensation_type,
             )
 
         for field_name in financial_fields:
@@ -367,9 +321,7 @@ def update_event_staff_assignment(
                 if field_name == "compensation_type":
                     unchanged = old_value == new_value
                 else:
-                    unchanged = Decimal(str(old_value)) == Decimal(
-                        str(new_value)
-                    )
+                    unchanged = Decimal(str(old_value)) == Decimal(str(new_value))
             else:
                 unchanged = old_value == new_value
 
@@ -377,19 +329,13 @@ def update_event_staff_assignment(
                 audit_changes.append(
                     {
                         "field_name": field_name,
-                        "old_value": (
-                            str(old_value) if old_value is not None else None
-                        ),
-                        "new_value": (
-                            str(new_value) if new_value is not None else None
-                        ),
+                        "old_value": (str(old_value) if old_value is not None else None),
+                        "new_value": (str(new_value) if new_value is not None else None),
                     }
                 )
 
         if not audit_changes:
-            raise InvalidEventStaffAssignmentDataError(
-                "No financial changes were detected."
-            )
+            raise InvalidEventStaffAssignmentDataError("No financial changes were detected.")
 
     try:
         assignment = assignment_repository.update_event_staff_assignment(
@@ -422,7 +368,6 @@ def update_event_staff_assignment(
         raise
 
 
-
 def _validate_employee(
     db: Session,
     *,
@@ -434,9 +379,7 @@ def _validate_employee(
     )
 
     if employee is None or employee.archived_at is not None:
-        raise AssignmentEmployeeNotFoundError(
-            "An active employee from this tenant is required."
-        )
+        raise AssignmentEmployeeNotFoundError("An active employee from this tenant is required.")
 
     return employee
 
@@ -470,9 +413,7 @@ def _calculate_planned_compensation(
     compensation_type: str,
 ) -> Decimal:
     if compensation_type == CompensationType.HOURLY.value:
-        return (planned_hours * compensation_rate).quantize(
-            Decimal("0.01")
-        )
+        return (planned_hours * compensation_rate).quantize(Decimal("0.01"))
 
     return compensation_rate.quantize(Decimal("0.01"))
 
@@ -489,9 +430,7 @@ def _calculate_actual_compensation(
                 "Actual hours are required for hourly compensation."
             )
 
-        return (actual_hours * compensation_rate).quantize(
-            Decimal("0.01")
-        )
+        return (actual_hours * compensation_rate).quantize(Decimal("0.01"))
 
     return compensation_rate.quantize(Decimal("0.01"))
 
@@ -505,9 +444,7 @@ def _normalize_compensation_type(
     try:
         return CompensationType(compensation_type).value
     except ValueError as exc:
-        raise InvalidEventStaffAssignmentDataError(
-            "Invalid compensation type."
-        ) from exc
+        raise InvalidEventStaffAssignmentDataError("Invalid compensation type.") from exc
 
 
 def _normalize_status(
@@ -519,9 +456,7 @@ def _normalize_status(
     try:
         return EventStaffAssignmentStatus(status).value
     except ValueError as exc:
-        raise InvalidEventStaffAssignmentDataError(
-            "Invalid assignment status."
-        ) from exc
+        raise InvalidEventStaffAssignmentDataError("Invalid assignment status.") from exc
 
 
 def _validate_status_transition(
@@ -539,6 +474,5 @@ def _validate_status_transition(
 
     if new_status not in allowed_statuses:
         raise InvalidEventStaffAssignmentDataError(
-            f"Invalid assignment status transition: "
-            f"{current_status} -> {new_status}."
+            f"Invalid assignment status transition: {current_status} -> {new_status}."
         )

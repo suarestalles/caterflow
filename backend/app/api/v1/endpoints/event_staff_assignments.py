@@ -1,8 +1,6 @@
-
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-
 from sqlalchemy import select
 
 from app.api.v1.deps import (
@@ -57,6 +55,7 @@ def _handle_assignment_error(error: Exception) -> None:
         ) from error
 
     raise error
+
 
 def require_assignment_update_permissions(
     assignment_id: UUID,
@@ -189,9 +188,7 @@ def get_event_staff_assignment_endpoint(
 def update_event_staff_assignment_endpoint(
     assignment_id: UUID,
     payload: EventStaffAssignmentUpdate,
-    allow_financial_correction: bool = Depends(
-        require_assignment_update_permissions
-    ),
+    allow_financial_correction: bool = Depends(require_assignment_update_permissions),
     auth: AuthContext = Depends(get_auth_context),
     db: TenantSession = Depends(get_current_tenant_db),
 ) -> EventStaffAssignmentResponse:

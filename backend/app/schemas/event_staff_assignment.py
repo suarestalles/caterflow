@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -65,19 +64,11 @@ class EventStaffAssignmentCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_compensation_pair(self):
-        if (
-            self.compensation_type is None
-            and self.compensation_rate is None
-        ):
+        if self.compensation_type is None and self.compensation_rate is None:
             return self
 
-        if (
-            self.compensation_type is None
-            or self.compensation_rate is None
-        ):
-            raise ValueError(
-                "Compensation type and rate must be provided together."
-            )
+        if self.compensation_type is None or self.compensation_rate is None:
+            raise ValueError("Compensation type and rate must be provided together.")
 
         return self
 

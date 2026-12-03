@@ -15,6 +15,8 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, foreign, mapped_column, relationship
 
 from app.models.abstract import Abstract
+from app.models.client import Client
+from app.models.event import Event
 from app.models.tenant_scoped import TenantScoped
 
 
@@ -114,8 +116,7 @@ class Quote(Abstract, TenantScoped):
         "Client",
         back_populates="quotes",
         primaryjoin=lambda: (
-            (Client.id == foreign(Quote.client_id))
-            & (Client.tenant_id == Quote.tenant_id)
+            (Client.id == foreign(Quote.client_id)) & (Client.tenant_id == Quote.tenant_id)
         ),
     )
 
@@ -123,8 +124,7 @@ class Quote(Abstract, TenantScoped):
         "Event",
         back_populates="quotes",
         primaryjoin=lambda: (
-            (Event.id == foreign(Quote.event_id))
-            & (Event.tenant_id == Quote.tenant_id)
+            (Event.id == foreign(Quote.event_id)) & (Event.tenant_id == Quote.tenant_id)
         ),
     )
 
@@ -143,8 +143,3 @@ class Quote(Abstract, TenantScoped):
         uselist=False,
         overlaps="payment_schedule",
     )
-
-
-# Imports used by relationship joins
-from app.models.client import Client
-from app.models.event import Event

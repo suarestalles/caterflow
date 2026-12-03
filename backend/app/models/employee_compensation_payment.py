@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
@@ -16,7 +15,6 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.abstract import Abstract
-from app.models.payment import PaymentMethod
 from app.models.tenant_scoped import TenantScoped
 
 

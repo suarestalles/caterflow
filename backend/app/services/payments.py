@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 from uuid import UUID
 
@@ -47,8 +46,7 @@ def _get_installment_net_paid(
                 Decimal("0"),
             )
         ).where(
-            EventFinancialAdjustmentAllocation.installment_id
-            == installment_id,
+            EventFinancialAdjustmentAllocation.installment_id == installment_id,
         )
     ) or Decimal("0")
 
@@ -70,7 +68,6 @@ def _get_installment_net_paid(
     ) or Decimal("0")
 
     return payments_total - completed_refunds + discounts_total
-
 
 
 def create_payment(
@@ -189,7 +186,6 @@ def create_payment(
     except Exception:
         db.rollback()
         raise
-
 
 
 def get_payment(

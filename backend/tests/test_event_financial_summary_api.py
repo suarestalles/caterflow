@@ -1,4 +1,3 @@
-
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from uuid import uuid4
@@ -78,9 +77,7 @@ def assign_permissions(
 
     for permission_code in permission_codes:
         code = permission_code.value
-        permission = db_session.scalar(
-            select(Permission).where(Permission.code == code)
-        )
+        permission = db_session.scalar(select(Permission).where(Permission.code == code))
 
         if permission is None:
             permission = Permission(
@@ -120,11 +117,7 @@ def api_client_factory(db_session, permissions=None):
     )
 
     def override_auth_context():
-        return AuthContext(
-            user=user,
-            tenant_id=tenant.id,
-            session_id=uuid4()
-        )
+        return AuthContext(user=user, tenant_id=tenant.id, session_id=uuid4())
 
     def override_tenant_db():
         tenant_db = TenantSession(
@@ -208,18 +201,12 @@ def create_assignment(
         position="Waiter",
         status=status,
         planned_hours=Decimal("5.00"),
-        actual_hours=(
-            Decimal("6.00")
-            if actual_compensation is not None
-            else None
-        ),
+        actual_hours=(Decimal("6.00") if actual_compensation is not None else None),
         compensation_type="hourly",
         compensation_rate=Decimal("15.00"),
         planned_compensation=Decimal(planned_compensation),
         actual_compensation=(
-            Decimal(actual_compensation)
-            if actual_compensation is not None
-            else None
+            Decimal(actual_compensation) if actual_compensation is not None else None
         ),
     )
     db_session.add(assignment)
@@ -402,9 +389,7 @@ def test_financial_summary_calculates_revenue_labor_and_expenses(
     )
 
     with client:
-        response = client.get(
-            f"/api/v1/events/{event.id}/financial-summary"
-        )
+        response = client.get(f"/api/v1/events/{event.id}/financial-summary")
 
     assert response.status_code == 200
     body = response.json()
@@ -430,17 +415,11 @@ def test_financial_summary_calculates_revenue_labor_and_expenses(
     assert body["additional_adjustments"][0]["reason"] == (
         "Additional service requested by the client."
     )
-    assert Decimal(
-        body["additional_adjustments"][0]["amount"]
-    ) == Decimal("100.00")
+    assert Decimal(body["additional_adjustments"][0]["amount"]) == Decimal("100.00")
 
     assert len(body["discount_adjustments"]) == 1
-    assert body["discount_adjustments"][0]["reason"] == (
-        "Commercial discount."
-    )
-    assert Decimal(
-        body["discount_adjustments"][0]["amount"]
-    ) == Decimal("50.00")
+    assert body["discount_adjustments"][0]["reason"] == ("Commercial discount.")
+    assert Decimal(body["discount_adjustments"][0]["amount"]) == Decimal("50.00")
 
 
 def test_financial_summary_works_without_staff_assignments(
@@ -466,9 +445,7 @@ def test_financial_summary_works_without_staff_assignments(
     )
 
     with client:
-        response = client.get(
-            f"/api/v1/events/{event.id}/financial-summary"
-        )
+        response = client.get(f"/api/v1/events/{event.id}/financial-summary")
 
     assert response.status_code == 200
     body = response.json()
@@ -505,9 +482,7 @@ def test_financial_summary_without_accepted_quote_returns_null_revenue(
     )
 
     with client:
-        response = client.get(
-            f"/api/v1/events/{event.id}/financial-summary"
-        )
+        response = client.get(f"/api/v1/events/{event.id}/financial-summary")
 
     assert response.status_code == 200
     body = response.json()
@@ -540,9 +515,7 @@ def test_financial_summary_without_costs_returns_zero_totals(
     )
 
     with client:
-        response = client.get(
-            f"/api/v1/events/{event.id}/financial-summary"
-        )
+        response = client.get(f"/api/v1/events/{event.id}/financial-summary")
 
     assert response.status_code == 200
     body = response.json()
@@ -565,9 +538,7 @@ def test_financial_summary_without_permission_returns_403(db_session):
 
     try:
         with client:
-            response = client.get(
-                f"/api/v1/events/{event.id}/financial-summary"
-            )
+            response = client.get(f"/api/v1/events/{event.id}/financial-summary")
 
         assert response.status_code == 403
         assert response.json()["detail"] == "Insufficient permissions."
@@ -591,9 +562,7 @@ def test_financial_summary_does_not_expose_another_tenant_event(
     )
 
     with client:
-        response = client.get(
-            f"/api/v1/events/{foreign_event.id}/financial-summary"
-        )
+        response = client.get(f"/api/v1/events/{foreign_event.id}/financial-summary")
 
     assert response.status_code == 404
 
@@ -602,9 +571,7 @@ def test_financial_summary_for_nonexistent_event_returns_404(api_client):
     client, _, _ = api_client
 
     with client:
-        response = client.get(
-            f"/api/v1/events/{uuid4()}/financial-summary"
-        )
+        response = client.get(f"/api/v1/events/{uuid4()}/financial-summary")
 
     assert response.status_code == 404
 
@@ -632,11 +599,7 @@ def test_financial_summary_rejects_multiple_accepted_quotes(
     )
 
     with client:
-        response = client.get(
-            f"/api/v1/events/{event.id}/financial-summary"
-        )
+        response = client.get(f"/api/v1/events/{event.id}/financial-summary")
 
     assert response.status_code == 409
-    assert response.json()["detail"] == (
-        "Multiple accepted quotes found for this event."
-    )
+    assert response.json()["detail"] == ("Multiple accepted quotes found for this event.")

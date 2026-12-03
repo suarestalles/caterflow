@@ -1,4 +1,3 @@
-
 from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
@@ -33,15 +32,11 @@ class EventFinancialAdjustmentCreate(BaseModel):
     def validate_adjustment(self):
         if self.adjustment_type == FinancialAdjustmentType.ADDITIONAL:
             if self.due_date is None:
-                raise ValueError(
-                    "Due date is required for additional charges."
-                )
+                raise ValueError("Due date is required for additional charges.")
 
         elif self.adjustment_type == FinancialAdjustmentType.DISCOUNT:
             if self.due_date is not None:
-                raise ValueError(
-                    "Due date must be null for discounts."
-                )
+                raise ValueError("Due date must be null for discounts.")
 
         return self
 
@@ -57,8 +52,6 @@ class EventFinancialAdjustmentRead(BaseModel):
     reason: str
     recorded_by_user_id: UUID
     created_installment_id: UUID | None
-    allocations: list[EventFinancialAdjustmentAllocationRead] = Field(
-        default_factory=list
-    )
+    allocations: list[EventFinancialAdjustmentAllocationRead] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime

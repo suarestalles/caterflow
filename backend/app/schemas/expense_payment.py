@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
@@ -6,8 +5,6 @@ from uuid import UUID
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 from app.models.payment import PaymentMethod
-
-from app.schemas.expense import ExpensePaymentStatus
 
 
 class ExpensePaymentCreate(BaseModel):

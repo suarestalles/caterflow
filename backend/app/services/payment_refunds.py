@@ -1,5 +1,4 @@
-
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -26,9 +25,7 @@ def _lock_payment_context(
     db: TenantSession,
     payment_id: UUID,
 ) -> tuple[Payment, PaymentInstallment]:
-    payment_reference = db.scalar(
-        select(Payment).where(Payment.id == payment_id)
-    )
+    payment_reference = db.scalar(select(Payment).where(Payment.id == payment_id))
 
     if payment_reference is None:
         raise HTTPException(
@@ -50,11 +47,7 @@ def _lock_payment_context(
             detail="Payment installment not found.",
         )
 
-    payment = db.scalar(
-        select(Payment)
-        .where(Payment.id == payment_id)
-        .with_for_update()
-    )
+    payment = db.scalar(select(Payment).where(Payment.id == payment_id).with_for_update())
 
     if payment is None:
         raise HTTPException(
@@ -105,17 +98,13 @@ def create_refund(
         if data.amount > available_amount:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=(
-                    "Refund exceeds the available refundable amount "
-                    f"of {available_amount}."
-                ),
+                detail=(f"Refund exceeds the available refundable amount of {available_amount}."),
             )
 
         if data.financial_adjustment_id is not None:
             adjustment = db.scalar(
                 select(EventFinancialAdjustment).where(
-                    EventFinancialAdjustment.id
-                    == data.financial_adjustment_id,
+                    EventFinancialAdjustment.id == data.financial_adjustment_id,
                 )
             )
 
@@ -194,9 +183,7 @@ def process_refund(
         _lock_payment_context(db, refund_reference.payment_id)
 
         refund = db.scalar(
-            select(PaymentRefund)
-            .where(PaymentRefund.id == refund_id)
-            .with_for_update()
+            select(PaymentRefund).where(PaymentRefund.id == refund_id).with_for_update()
         )
 
         if refund is None:
@@ -212,7 +199,7 @@ def process_refund(
             )
 
         refund.status = PaymentRefundStatus.COMPLETED
-        refund.refunded_at = datetime.now(timezone.utc)
+        refund.refunded_at = datetime.now(UTC)
         refund.processed_by_user_id = processed_by_user_id
 
         db.commit()
@@ -256,9 +243,7 @@ def cancel_refund(
         _lock_payment_context(db, refund_reference.payment_id)
 
         refund = db.scalar(
-            select(PaymentRefund)
-            .where(PaymentRefund.id == refund_id)
-            .with_for_update()
+            select(PaymentRefund).where(PaymentRefund.id == refund_id).with_for_update()
         )
 
         if refund is None:

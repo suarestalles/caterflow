@@ -64,15 +64,13 @@ def create_refresh_token(
         tenant_id=tenant_id,
         token_hash=_hash_token(raw_token),
         family_id=family_id,
-        expires_at=datetime.now(UTC)
-        + timedelta(days=settings.refresh_token_expire_days),
+        expires_at=datetime.now(UTC) + timedelta(days=settings.refresh_token_expire_days),
     )
 
     db.add(refresh_token)
     db.commit()
 
     return raw_token
-
 
 
 def create_session_tokens(
@@ -90,8 +88,7 @@ def create_session_tokens(
         tenant_id=tenant_id,
         token_hash=_hash_token(raw_token),
         family_id=family_id,
-        expires_at=now
-        + timedelta(days=settings.refresh_token_expire_days),
+        expires_at=now + timedelta(days=settings.refresh_token_expire_days),
     )
 
     db.add(refresh_token)
@@ -106,7 +103,6 @@ def create_session_tokens(
     db.commit()
 
     return access_token, raw_token
-
 
 
 def rotate_refresh_token(
@@ -162,7 +158,7 @@ def rotate_refresh_token(
             _revoke_family(db, stored_token.family_id, now)
             db.commit()
             raise InvalidRefreshTokenError
-        
+
         membership = db.scalar(
             select(Membership.id).where(
                 Membership.user_id == user.id,
@@ -195,8 +191,7 @@ def rotate_refresh_token(
         tenant_id=tenant_id,
         token_hash=_hash_token(new_raw_token),
         family_id=stored_token.family_id,
-        expires_at=now
-        + timedelta(days=settings.refresh_token_expire_days),
+        expires_at=now + timedelta(days=settings.refresh_token_expire_days),
     )
 
     db.add(new_token)
@@ -269,8 +264,7 @@ def switch_session_tokens(
             tenant_id=new_tenant_id,
             token_hash=_hash_token(raw_token),
             family_id=new_family_id,
-            expires_at=now
-            + timedelta(days=settings.refresh_token_expire_days),
+            expires_at=now + timedelta(days=settings.refresh_token_expire_days),
         )
 
         db.add(refresh_token)

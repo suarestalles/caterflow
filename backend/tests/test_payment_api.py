@@ -1,4 +1,3 @@
-
 from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
@@ -70,9 +69,7 @@ def assign_permissions(
 
     for permission_code in permission_codes:
         code = permission_code.value
-        permission = db_session.scalar(
-            select(Permission).where(Permission.code == code)
-        )
+        permission = db_session.scalar(select(Permission).where(Permission.code == code))
 
         if permission is None:
             permission = Permission(
@@ -91,6 +88,7 @@ def assign_permissions(
         )
 
     db_session.flush()
+
 
 def create_payment_schedule(
     client,
@@ -244,10 +242,7 @@ def create_accepted_quote(
         tenant_db.commit()
         tenant_db.refresh(quote)
 
-        assert (
-            getattr(quote.status, "value", quote.status)
-            == "accepted"
-        )
+        assert getattr(quote.status, "value", quote.status) == "accepted"
 
         return quote
 
@@ -374,9 +369,7 @@ def test_get_payment_schedule_by_event_returns_200(
         )
         assert create_response.status_code == 201
 
-        response = client.get(
-            f"/api/v1/payments/events/{event.id}/schedule"
-        )
+        response = client.get(f"/api/v1/payments/events/{event.id}/schedule")
 
     assert response.status_code == 200
     assert response.json()["event_id"] == str(event.id)
@@ -405,17 +398,13 @@ def test_get_payment_schedule_from_another_tenant_returns_404(
     try:
         create_payment_schedule(
             tenant_db,
-            PaymentScheduleCreate(
-                **create_schedule_payload(event.id, quote.id)
-            ),
+            PaymentScheduleCreate(**create_schedule_payload(event.id, quote.id)),
         )
     finally:
         tenant_db.close()
 
     with client:
-        response = client.get(
-            f"/api/v1/payments/events/{event.id}/schedule"
-        )
+        response = client.get(f"/api/v1/payments/events/{event.id}/schedule")
 
     assert response.status_code == 404
 
@@ -448,16 +437,12 @@ def test_create_partial_payment_returns_201(
     assert response.json()["amount"] == "200.00"
     assert response.json()["installment_id"] == installment["id"]
 
-    schedule_response = client.get(
-        f"/api/v1/payments/schedules/{schedule['id']}"
-    )
+    schedule_response = client.get(f"/api/v1/payments/schedules/{schedule['id']}")
 
     assert schedule_response.status_code == 200
 
     updated_installment = next(
-        item
-        for item in schedule_response.json()["installments"]
-        if item["id"] == installment["id"]
+        item for item in schedule_response.json()["installments"] if item["id"] == installment["id"]
     )
 
     assert updated_installment["status"] == "partially_paid"
@@ -501,16 +486,12 @@ def test_complete_installment_with_multiple_payments(
 
     assert second_payment.status_code == 201
 
-    schedule_response = client.get(
-        f"/api/v1/payments/schedules/{schedule['id']}"
-    )
+    schedule_response = client.get(f"/api/v1/payments/schedules/{schedule['id']}")
 
     assert schedule_response.status_code == 200
 
     updated_installment = next(
-        item
-        for item in schedule_response.json()["installments"]
-        if item["id"] == installment["id"]
+        item for item in schedule_response.json()["installments"] if item["id"] == installment["id"]
     )
 
     assert updated_installment["status"] == "paid"
@@ -553,7 +534,6 @@ def test_create_payment_above_outstanding_balance_returns_409(
     )
 
     assert response.status_code == 409
-
 
 
 def test_create_and_process_refund_returns_completed_status(
@@ -602,9 +582,7 @@ def test_create_and_process_refund_returns_completed_status(
     assert refund["processed_by_user_id"] is None
     assert refund["financial_adjustment_id"] is None
 
-    process_response = client.post(
-        f"/api/v1/payments/refunds/{refund['id']}/process"
-    )
+    process_response = client.post(f"/api/v1/payments/refunds/{refund['id']}/process")
 
     assert process_response.status_code == 200
 
@@ -654,9 +632,7 @@ def test_cancel_refund_returns_cancelled_status(
 
     refund_id = refund_response.json()["id"]
 
-    cancel_response = client.post(
-        f"/api/v1/payments/refunds/{refund_id}/cancel"
-    )
+    cancel_response = client.post(f"/api/v1/payments/refunds/{refund_id}/cancel")
 
     assert cancel_response.status_code == 200
     assert cancel_response.json()["status"] == "cancelled"
@@ -701,9 +677,7 @@ def test_cancelled_refund_does_not_block_new_refund(
 
     assert first_refund.status_code == 201
 
-    cancel_response = client.post(
-        f"/api/v1/payments/refunds/{first_refund.json()['id']}/cancel"
-    )
+    cancel_response = client.post(f"/api/v1/payments/refunds/{first_refund.json()['id']}/cancel")
 
     assert cancel_response.status_code == 200
     assert cancel_response.json()["status"] == "cancelled"
@@ -844,9 +818,7 @@ def test_create_additional_charge_creates_new_installment(
     assert adjustment["created_installment_id"] is not None
     assert adjustment["allocations"] == []
 
-    schedule_response = client.get(
-        f"/api/v1/payments/schedules/{schedule['id']}"
-    )
+    schedule_response = client.get(f"/api/v1/payments/schedules/{schedule['id']}")
 
     assert schedule_response.status_code == 200
 
@@ -855,15 +827,11 @@ def test_create_additional_charge_creates_new_installment(
     assert len(updated_installments) == 3
 
     original = next(
-        item
-        for item in updated_installments
-        if item["id"] == original_installment["id"]
+        item for item in updated_installments if item["id"] == original_installment["id"]
     )
 
     additional = next(
-        item
-        for item in updated_installments
-        if item["id"] == adjustment["created_installment_id"]
+        item for item in updated_installments if item["id"] == adjustment["created_installment_id"]
     )
 
     assert original["amount"] == original_installment["amount"]
@@ -966,14 +934,10 @@ def test_discount_can_fully_settle_installment(
     adjustment = response.json()
 
     assert len(adjustment["allocations"]) == 1
-    assert adjustment["allocations"][0]["installment_id"] == (
-        latest_installment["id"]
-    )
+    assert adjustment["allocations"][0]["installment_id"] == (latest_installment["id"])
     assert adjustment["allocations"][0]["allocated_amount"] == "500.00"
 
-    schedule_response = client.get(
-        f"/api/v1/payments/schedules/{schedule['id']}"
-    )
+    schedule_response = client.get(f"/api/v1/payments/schedules/{schedule['id']}")
 
     assert schedule_response.status_code == 200
 
@@ -1034,16 +998,13 @@ def test_discount_exceeding_outstanding_balance_creates_pending_refund(
     assert len(adjustment["allocations"]) == 2
 
     allocations = {
-        item["installment_id"]: item["allocated_amount"]
-        for item in adjustment["allocations"]
+        item["installment_id"]: item["allocated_amount"] for item in adjustment["allocations"]
     }
 
     assert allocations[latest_installment["id"]] == "500.00"
     assert allocations[first_installment["id"]] == "300.00"
 
-    refunds_response = client.get(
-        f"/api/v1/payments/{payment_id}/refunds"
-    )
+    refunds_response = client.get(f"/api/v1/payments/{payment_id}/refunds")
 
     assert refunds_response.status_code == 200
 
@@ -1107,16 +1068,12 @@ def test_discount_refund_cannot_exceed_unreserved_payment_amount(
 
     assert response.status_code == 422
 
-    adjustments_response = client.get(
-        f"/api/v1/payments/events/{event.id}/adjustments"
-    )
+    adjustments_response = client.get(f"/api/v1/payments/events/{event.id}/adjustments")
 
     assert adjustments_response.status_code == 200
     assert adjustments_response.json() == []
 
-    refunds_response = client.get(
-        f"/api/v1/payments/{payment_id}/refunds"
-    )
+    refunds_response = client.get(f"/api/v1/payments/{payment_id}/refunds")
 
     assert refunds_response.status_code == 200
     assert len(refunds_response.json()) == 1
@@ -1195,6 +1152,7 @@ def test_adjustment_without_payment_schedule_returns_404(
 
     assert response.status_code == 404
 
+
 def test_completed_refund_increases_installment_outstanding_balance(
     api_client,
     db_session,
@@ -1226,9 +1184,7 @@ def test_completed_refund_increases_installment_outstanding_balance(
     )
     assert refund.status_code == 201
 
-    processed = client.post(
-        f"/api/v1/payments/refunds/{refund.json()['id']}/process"
-    )
+    processed = client.post(f"/api/v1/payments/refunds/{refund.json()['id']}/process")
     assert processed.status_code == 200
     assert processed.json()["status"] == "completed"
 
@@ -1243,10 +1199,9 @@ def test_completed_refund_increases_installment_outstanding_balance(
     )
 
     assert adjustment.status_code == 201
-    assert adjustment.json()["allocations"][0]["installment_id"] == (
-        installment["id"]
-    )
+    assert adjustment.json()["allocations"][0]["installment_id"] == (installment["id"])
     assert adjustment.json()["allocations"][0]["allocated_amount"] == "350.00"
+
 
 def test_pending_refund_does_not_reduce_installment_balance(
     api_client,
@@ -1290,9 +1245,7 @@ def test_pending_refund_does_not_reduce_installment_balance(
     )
 
     assert adjustment.status_code == 201
-    assert adjustment.json()["allocations"][0]["installment_id"] == (
-        installment["id"]
-    )
+    assert adjustment.json()["allocations"][0]["installment_id"] == (installment["id"])
     assert adjustment.json()["allocations"][0]["allocated_amount"] == "300.00"
 
 
@@ -1341,7 +1294,7 @@ def test_discount_skips_cancelled_installments(
     assert len(allocations) == 1
     assert allocations[0]["installment_id"] == eligible_installment["id"]
     assert allocations[0]["allocated_amount"] == "100.00"
-    
+
 
 def test_adjustment_rejects_cancelled_payment_schedule(
     api_client,

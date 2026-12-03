@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 from uuid import UUID
 
@@ -83,10 +82,7 @@ class EventFinancialAdjustmentAllocation(Abstract, TenantScoped):
                 EventFinancialAdjustment.id
                 == foreign(EventFinancialAdjustmentAllocation.adjustment_id)
             )
-            & (
-                EventFinancialAdjustment.tenant_id
-                == EventFinancialAdjustmentAllocation.tenant_id
-            )
+            & (EventFinancialAdjustment.tenant_id == EventFinancialAdjustmentAllocation.tenant_id)
         ),
         overlaps="allocations,tenant",
     )
@@ -95,14 +91,8 @@ class EventFinancialAdjustmentAllocation(Abstract, TenantScoped):
         "PaymentInstallment",
         back_populates="allocations",
         primaryjoin=lambda: (
-            (
-                PaymentInstallment.id
-                == foreign(EventFinancialAdjustmentAllocation.installment_id)
-            )
-            & (
-                PaymentInstallment.tenant_id
-                == EventFinancialAdjustmentAllocation.tenant_id
-            )
+            (PaymentInstallment.id == foreign(EventFinancialAdjustmentAllocation.installment_id))
+            & (PaymentInstallment.tenant_id == EventFinancialAdjustmentAllocation.tenant_id)
         ),
         overlaps="allocations,tenant",
     )

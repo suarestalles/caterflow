@@ -11,9 +11,7 @@ def get_category_by_id(
     *,
     category_id: UUID,
 ) -> ProductCategory | None:
-    return db.scalar(
-        select(ProductCategory).where(ProductCategory.id == category_id)
-    )
+    return db.scalar(select(ProductCategory).where(ProductCategory.id == category_id))
 
 
 def list_categories(
@@ -28,9 +26,7 @@ def list_categories(
     query = select(ProductCategory)
 
     if search:
-        query = query.where(
-            ProductCategory.name.ilike(f"%{search.strip()}%")
-        )
+        query = query.where(ProductCategory.name.ilike(f"%{search.strip()}%"))
 
     if parent_id is not None:
         query = query.where(ProductCategory.parent_id == parent_id)
@@ -38,9 +34,7 @@ def list_categories(
     if is_active is not None:
         query = query.where(ProductCategory.is_active.is_(is_active))
 
-    total = db.scalar(
-        select(func.count()).select_from(query.order_by(None).subquery())
-    ) or 0
+    total = db.scalar(select(func.count()).select_from(query.order_by(None).subquery())) or 0
 
     categories = db.scalars(
         query.order_by(ProductCategory.name.asc(), ProductCategory.id.asc())

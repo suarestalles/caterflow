@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -33,11 +32,7 @@ def list_all(
 ) -> tuple[list[Expense], int]:
     filters = []
 
-    count_stmt = (
-        select(func.count())
-        .select_from(Expense)
-        .where(*filters)
-    )
+    count_stmt = select(func.count()).select_from(Expense).where(*filters)
     total = db.scalar(count_stmt) or 0
 
     stmt = (

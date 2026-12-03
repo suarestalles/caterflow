@@ -1,24 +1,22 @@
-
 import pytest
-
-from app.models.user_action_token import UserActionToken
-from app.services.tenant_invitations import (
-    TenantInvitationConflictError,
-    TenantInvitationValidationError,
-    create_tenant_invitation,
-    accept_tenant_invitation_for_existing_user,
-    accept_tenant_invitation_for_new_user,
-)
-from app.services.user_action_tokens import (
-    TENANT_INVITATION,
-    get_valid_user_action_token,
-)
-from app.repositories.tenant_invitations import get_membership
 from sqlalchemy import select
 
 from app.models.membership import Membership
 from app.models.membership_role import MembershipRole
 from app.models.user import User
+from app.models.user_action_token import UserActionToken
+from app.repositories.tenant_invitations import get_membership
+from app.services.tenant_invitations import (
+    TenantInvitationConflictError,
+    TenantInvitationValidationError,
+    accept_tenant_invitation_for_existing_user,
+    accept_tenant_invitation_for_new_user,
+    create_tenant_invitation,
+)
+from app.services.user_action_tokens import (
+    TENANT_INVITATION,
+    get_valid_user_action_token,
+)
 
 
 def test_create_invitation_for_new_user(
@@ -277,12 +275,17 @@ def test_invitation_failure_rolls_back(
             role_id=tenant_factory().roles[0].id,
         )
 
-    pending = db_session.query(UserActionToken).filter(
-        UserActionToken.tenant_id == tenant.id,
-        UserActionToken.email == "newuser@example.com",
-    ).all()
+    pending = (
+        db_session.query(UserActionToken)
+        .filter(
+            UserActionToken.tenant_id == tenant.id,
+            UserActionToken.email == "newuser@example.com",
+        )
+        .all()
+    )
 
     assert pending == []
+
 
 def test_accept_invitation_creates_new_user_and_membership(
     db_session,
@@ -308,20 +311,14 @@ def test_accept_invitation_creates_new_user_and_membership(
         password="secure-password-123",
     )
 
-    user = db_session.scalar(
-        select(User).where(User.email == "newuser@example.com")
-    )
+    user = db_session.scalar(select(User).where(User.email == "newuser@example.com"))
 
     membership = db_session.scalar(
-        select(Membership).where(
-            Membership.id == result["membership_id"]
-        )
+        select(Membership).where(Membership.id == result["membership_id"])
     )
 
     membership_role = db_session.scalar(
-        select(MembershipRole).where(
-            MembershipRole.membership_id == membership.id
-        )
+        select(MembershipRole).where(MembershipRole.membership_id == membership.id)
     )
 
     assert user is not None
@@ -397,11 +394,14 @@ def test_existing_user_cannot_accept_another_users_invitation(
             authenticated_user_id=another_user.id,
         )
 
-    assert get_membership(
-        db_session,
-        tenant.id,
-        invited_user.id,
-    ) is None
+    assert (
+        get_membership(
+            db_session,
+            tenant.id,
+            invited_user.id,
+        )
+        is None
+    )
 
 
 def test_new_user_cannot_accept_invitation_after_account_was_created(

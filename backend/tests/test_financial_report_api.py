@@ -79,9 +79,7 @@ def assign_permissions(
 
     for permission_code in permission_codes:
         code = permission_code.value
-        permission = db_session.scalar(
-            select(Permission).where(Permission.code == code)
-        )
+        permission = db_session.scalar(select(Permission).where(Permission.code == code))
 
         if permission is None:
             permission = Permission(
@@ -166,9 +164,7 @@ def create_event(db_session, tenant, *, starts_at=None):
     db_session.add(customer)
     db_session.flush()
 
-    starts_at = starts_at or datetime(
-        2026, 12, 15, 18, tzinfo=UTC
-    )
+    starts_at = starts_at or datetime(2026, 12, 15, 18, tzinfo=UTC)
 
     event = Event(
         tenant_id=tenant.id,
@@ -387,10 +383,7 @@ def test_financial_report_calculates_revenue_adjustments_and_expenses(
     assert Decimal(summary["expenses_total"]) == Decimal("270.00")
     assert Decimal(summary["projected_result"]) == Decimal("1180.00")
 
-    categories = {
-        item["category"]: item
-        for item in body["expenses_by_category"]
-    }
+    categories = {item["category"]: item for item in body["expenses_by_category"]}
 
     assert Decimal(categories["food"]["amount"]) == Decimal("245.00")
     assert categories["food"]["count"] == 1
@@ -585,9 +578,7 @@ def test_financial_report_rejects_invalid_date_range(
         )
 
     assert response.status_code == 422
-    assert response.json()["detail"] == (
-        "start_date must be before or equal to end_date"
-    )
+    assert response.json()["detail"] == ("start_date must be before or equal to end_date")
 
 
 def test_financial_report_requires_finance_read_permission(

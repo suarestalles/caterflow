@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -50,8 +49,7 @@ def list_by_schedule_id(
     stmt = (
         select(PaymentInstallment)
         .where(
-            PaymentInstallment.payment_schedule_id
-            == payment_schedule_id,
+            PaymentInstallment.payment_schedule_id == payment_schedule_id,
         )
         .order_by(PaymentInstallment.installment_number)
     )
@@ -70,7 +68,8 @@ def get_next_installment_number(
         func.coalesce(
             func.max(PaymentInstallment.installment_number),
             0,
-        ) + 1,
+        )
+        + 1,
     ).where(
         PaymentInstallment.payment_schedule_id == payment_schedule_id,
     )

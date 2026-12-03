@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -20,7 +19,9 @@ from app.services.platform_memberships import (
     delete_membership,
     list_memberships,
     update_membership_role,
-    list_tenant_roles,
+)
+from app.services.platform_memberships import (
+    list_tenant_roles as list_tenant_roles_service,
 )
 
 router = APIRouter(
@@ -159,13 +160,14 @@ def delete_tenant_membership(
             detail=str(exc),
         ) from None
 
+
 @router.get("/tenants/{tenant_id}/roles")
 def list_tenant_roles(
     tenant_id: UUID,
     db: TenantSession = Depends(get_platform_db),
 ):
     try:
-        return list_tenant_roles(db, tenant_id)
+        return list_tenant_roles_service(db, tenant_id)
     except PlatformMembershipNotFoundError as exc:
         raise HTTPException(
             status_code=404,

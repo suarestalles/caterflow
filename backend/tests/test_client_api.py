@@ -134,11 +134,7 @@ def api_client_factory(
         )
 
         def override_auth_context() -> AuthContext:
-            return AuthContext(
-                user=user,
-                tenant_id=tenant.id,
-                session_id=uuid4()
-            )
+            return AuthContext(user=user, tenant_id=tenant.id, session_id=uuid4())
 
         def override_tenant_db() -> Generator:
             tenant_db = TenantSession(
@@ -589,6 +585,7 @@ def test_archived_client_is_not_available_through_api(
     assert archive_response.status_code == 204
     assert get_response.status_code == 404
 
+
 @pytest.mark.parametrize(
     ("status", "expected_names"),
     [
@@ -603,9 +600,7 @@ def test_list_clients_filters_by_status(
     status,
     expected_names,
 ):
-    client, tenant, _ = api_client_factory(
-        [PermissionCode.CLIENTS_READ]
-    )
+    client, tenant, _ = api_client_factory([PermissionCode.CLIENTS_READ])
 
     create_persisted_client(
         db_session,
@@ -635,9 +630,7 @@ def test_list_clients_filters_by_status(
 
 
 def test_restore_client_api(api_client_factory, db_session):
-    client, tenant, _ = api_client_factory(
-        [PermissionCode.CLIENTS_RESTORE]
-    )
+    client, tenant, _ = api_client_factory([PermissionCode.CLIENTS_RESTORE])
 
     persisted_client = create_persisted_client(
         db_session,
@@ -646,9 +639,7 @@ def test_restore_client_api(api_client_factory, db_session):
     )
 
     with client:
-        response = client.post(
-            f"/api/v1/clients/{persisted_client.id}/restore"
-        )
+        response = client.post(f"/api/v1/clients/{persisted_client.id}/restore")
 
     assert response.status_code == 200
 
@@ -662,9 +653,7 @@ def test_restore_already_active_client_api_returns_409(
     api_client_factory,
     db_session,
 ):
-    client, tenant, _ = api_client_factory(
-        [PermissionCode.CLIENTS_RESTORE]
-    )
+    client, tenant, _ = api_client_factory([PermissionCode.CLIENTS_RESTORE])
 
     persisted_client = create_persisted_client(
         db_session,
@@ -672,9 +661,7 @@ def test_restore_already_active_client_api_returns_409(
     )
 
     with client:
-        response = client.post(
-            f"/api/v1/clients/{persisted_client.id}/restore"
-        )
+        response = client.post(f"/api/v1/clients/{persisted_client.id}/restore")
 
     assert response.status_code == 409
     assert response.json()["detail"] == "Client is already active."
@@ -683,14 +670,10 @@ def test_restore_already_active_client_api_returns_409(
 def test_restore_nonexistent_client_api_returns_404(
     api_client_factory,
 ):
-    client, _, _ = api_client_factory(
-        [PermissionCode.CLIENTS_RESTORE]
-    )
+    client, _, _ = api_client_factory([PermissionCode.CLIENTS_RESTORE])
 
     with client:
-        response = client.post(
-            "/api/v1/clients/00000000-0000-0000-0000-000000000001/restore"
-        )
+        response = client.post("/api/v1/clients/00000000-0000-0000-0000-000000000001/restore")
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Client not found."
@@ -700,9 +683,7 @@ def test_restore_client_from_another_tenant_api_returns_404(
     api_client_factory,
     db_session,
 ):
-    client, _, _ = api_client_factory(
-        [PermissionCode.CLIENTS_RESTORE]
-    )
+    client, _, _ = api_client_factory([PermissionCode.CLIENTS_RESTORE])
 
     other_tenant = create_tenant(
         db_session,
@@ -716,9 +697,7 @@ def test_restore_client_from_another_tenant_api_returns_404(
     )
 
     with client:
-        response = client.post(
-            f"/api/v1/clients/{other_client.id}/restore"
-        )
+        response = client.post(f"/api/v1/clients/{other_client.id}/restore")
 
     assert response.status_code == 404
 
@@ -736,9 +715,7 @@ def test_restore_client_api_without_permission_returns_403(
     )
 
     with client:
-        response = client.post(
-            f"/api/v1/clients/{persisted_client.id}/restore"
-        )
+        response = client.post(f"/api/v1/clients/{persisted_client.id}/restore")
 
     assert response.status_code == 403
     assert response.json()["detail"] == "Insufficient permissions."

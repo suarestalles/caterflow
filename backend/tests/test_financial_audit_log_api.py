@@ -1,4 +1,3 @@
-
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -71,9 +70,7 @@ def assign_permissions(
 
     for permission_code in permission_codes:
         code = permission_code.value
-        permission = db_session.scalar(
-            select(Permission).where(Permission.code == code)
-        )
+        permission = db_session.scalar(select(Permission).where(Permission.code == code))
 
         if permission is None:
             permission = Permission(
@@ -230,9 +227,7 @@ def test_list_entity_audit_logs_returns_200(
     )
 
     with client:
-        response = client.get(
-            f"/api/v1/financial-audit-logs/entities/expense/{entity_id}"
-        )
+        response = client.get(f"/api/v1/financial-audit-logs/entities/expense/{entity_id}")
 
     assert response.status_code == 200
     body = response.json()
@@ -276,9 +271,7 @@ def test_list_event_audit_logs_returns_200(
     )
 
     with client:
-        response = client.get(
-            f"/api/v1/financial-audit-logs/events/{event.id}"
-        )
+        response = client.get(f"/api/v1/financial-audit-logs/events/{event.id}")
 
     assert response.status_code == 200
     body = response.json()
@@ -307,9 +300,7 @@ def test_list_audit_logs_without_permission_returns_403(db_session):
 
     try:
         with client:
-            response = client.get(
-                f"/api/v1/financial-audit-logs/entities/expense/{entity_id}"
-            )
+            response = client.get(f"/api/v1/financial-audit-logs/entities/expense/{entity_id}")
 
         assert response.status_code == 403
         assert response.json()["detail"] == "Insufficient permissions."
@@ -335,9 +326,7 @@ def test_list_entity_audit_logs_does_not_expose_other_tenant_data(
     )
 
     with client:
-        response = client.get(
-            f"/api/v1/financial-audit-logs/entities/expense/{entity_id}"
-        )
+        response = client.get(f"/api/v1/financial-audit-logs/entities/expense/{entity_id}")
 
     assert response.status_code == 200
     assert response.json() == []

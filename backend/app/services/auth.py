@@ -1,10 +1,9 @@
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import select, update
-from sqlalchemy.orm import Session
-
 import jwt
+from sqlalchemy import update
+from sqlalchemy.orm import Session
 
 from app.core.security import (
     create_access_token,
@@ -89,7 +88,6 @@ def login_platform(
     return user.id
 
 
-
 def get_tenants_for_login(
     db: Session,
     email: str,
@@ -106,7 +104,6 @@ def get_tenants_for_login(
         raise TenantAccessDeniedError
 
     return user, tenants
-
 
 
 def create_tenant_selection(
@@ -188,8 +185,6 @@ def select_tenant(
         raise InvalidTenantSelectionTokenError
 
     return user.id
-
-
 
 
 def issue_tenant_access_token(

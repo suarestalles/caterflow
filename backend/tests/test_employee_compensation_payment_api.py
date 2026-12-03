@@ -1,4 +1,3 @@
-
 from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import uuid4
@@ -72,9 +71,7 @@ def assign_permissions(
 
     for permission_code in permission_codes:
         code = permission_code.value
-        permission = db_session.scalar(
-            select(Permission).where(Permission.code == code)
-        )
+        permission = db_session.scalar(select(Permission).where(Permission.code == code))
 
         if permission is None:
             permission = Permission(
@@ -203,9 +200,7 @@ def create_assignment(client, db_session, tenant):
         },
     )
     assert completed.status_code == 200, completed.text
-    assert Decimal(completed.json()["actual_compensation"]) == Decimal(
-        "75.00"
-    )
+    assert Decimal(completed.json()["actual_compensation"]) == Decimal("75.00")
 
     return assignment_id
 
@@ -288,9 +283,7 @@ def test_list_payments_and_get_balance(
         assert first.status_code == 201
         assert second.status_code == 201
 
-        payments = client.get(
-            f"/api/v1/employee-compensation-payments/assignments/{assignment_id}"
-        )
+        payments = client.get(f"/api/v1/employee-compensation-payments/assignments/{assignment_id}")
         balance = client.get(
             f"/api/v1/employee-compensation-payments/assignments/{assignment_id}/balance"
         )
@@ -320,9 +313,7 @@ def test_get_employee_compensation_payment_returns_200(
         )
         payment_id = created.json()["id"]
 
-        response = client.get(
-            f"/api/v1/employee-compensation-payments/{payment_id}"
-        )
+        response = client.get(f"/api/v1/employee-compensation-payments/{payment_id}")
 
     assert response.status_code == 200
     assert response.json()["id"] == payment_id

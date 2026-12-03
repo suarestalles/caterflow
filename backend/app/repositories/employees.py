@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from sqlalchemy import func, or_, select
@@ -13,7 +12,6 @@ def get_employee_by_id(
 ) -> Employee | None:
     statement = select(Employee).where(Employee.id == employee_id)
     return db.scalar(statement)
-
 
 
 def list_employees(
@@ -33,9 +31,7 @@ def list_employees(
         statement = statement.where(Employee.archived_at.is_not(None))
 
     if employment_type != "all":
-        statement = statement.where(
-            Employee.employment_type == employment_type
-        )
+        statement = statement.where(Employee.employment_type == employment_type)
 
     if search:
         search_term = f"%{search.strip()}%"
@@ -49,16 +45,12 @@ def list_employees(
             )
         )
 
-    count_statement = select(func.count()).select_from(
-        statement.order_by(None).subquery()
-    )
+    count_statement = select(func.count()).select_from(statement.order_by(None).subquery())
 
     total = db.scalar(count_statement) or 0
 
     statement = (
-        statement.order_by(Employee.name.asc(), Employee.id.asc())
-        .offset(offset)
-        .limit(limit)
+        statement.order_by(Employee.name.asc(), Employee.id.asc()).offset(offset).limit(limit)
     )
 
     employees = list(db.scalars(statement).all())

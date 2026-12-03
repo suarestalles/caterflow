@@ -1,4 +1,3 @@
-
 from uuid import uuid4
 
 import pytest
@@ -78,9 +77,7 @@ def assign_permissions(
 
     for permission_code in permission_codes:
         code = permission_code.value
-        permission = db_session.scalar(
-            select(Permission).where(Permission.code == code)
-        )
+        permission = db_session.scalar(select(Permission).where(Permission.code == code))
 
         if permission is None:
             permission = Permission(
@@ -311,9 +308,7 @@ def test_get_category_returns_200(db_session, api_client):
     )
 
     with client:
-        response = client.get(
-            f"/api/v1/product-categories/{category.id}"
-        )
+        response = client.get(f"/api/v1/product-categories/{category.id}")
 
     assert response.status_code == 200
     assert response.json()["id"] == str(category.id)
@@ -324,9 +319,7 @@ def test_get_category_not_found_returns_404(api_client):
     client, _, _ = api_client
 
     with client:
-        response = client.get(
-            f"/api/v1/product-categories/{uuid4()}"
-        )
+        response = client.get(f"/api/v1/product-categories/{uuid4()}")
 
     assert response.status_code == 404
 
@@ -344,9 +337,7 @@ def test_get_category_from_another_tenant_returns_404(
     )
 
     with client:
-        response = client.get(
-            f"/api/v1/product-categories/{category.id}"
-        )
+        response = client.get(f"/api/v1/product-categories/{category.id}")
 
     assert response.status_code == 404
 
@@ -440,9 +431,7 @@ def test_archive_category_returns_200(db_session, api_client):
     )
 
     with client:
-        response = client.post(
-            f"/api/v1/product-categories/{category.id}/archive"
-        )
+        response = client.post(f"/api/v1/product-categories/{category.id}/archive")
 
     assert response.status_code == 200
     assert response.json()["is_active"] is False
@@ -472,9 +461,7 @@ def test_archive_category_in_use_returns_422(
     db_session.flush()
 
     with client:
-        response = client.post(
-            f"/api/v1/product-categories/{category.id}/archive"
-        )
+        response = client.post(f"/api/v1/product-categories/{category.id}/archive")
 
     assert response.status_code == 422
 
@@ -497,9 +484,7 @@ def test_archive_category_with_children_returns_422(
     )
 
     with client:
-        response = client.post(
-            f"/api/v1/product-categories/{parent.id}/archive"
-        )
+        response = client.post(f"/api/v1/product-categories/{parent.id}/archive")
 
     assert response.status_code == 422
 
@@ -508,9 +493,7 @@ def test_archive_category_not_found_returns_404(api_client):
     client, _, _ = api_client
 
     with client:
-        response = client.post(
-            f"/api/v1/product-categories/{uuid4()}/archive"
-        )
+        response = client.post(f"/api/v1/product-categories/{uuid4()}/archive")
 
     assert response.status_code == 404
 
@@ -530,9 +513,7 @@ def test_archive_category_without_permission_returns_403(
 
     try:
         with client:
-            response = client.post(
-                f"/api/v1/product-categories/{category.id}/archive"
-            )
+            response = client.post(f"/api/v1/product-categories/{category.id}/archive")
 
         assert response.status_code == 403
     finally:

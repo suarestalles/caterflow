@@ -1,7 +1,6 @@
-
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.tenant import Tenant
@@ -24,18 +23,11 @@ def list_tenants(
     if is_active is not None:
         statement = statement.where(Tenant.is_active.is_(is_active))
 
-    total = db.scalar(
-        select(func.count()).select_from(
-            statement.order_by(None).subquery()
-        )
-    ) or 0
+    total = db.scalar(select(func.count()).select_from(statement.order_by(None).subquery())) or 0
 
     tenants = list(
         db.scalars(
-            statement
-            .order_by(Tenant.name.asc(), Tenant.id.asc())
-            .offset(offset)
-            .limit(limit)
+            statement.order_by(Tenant.name.asc(), Tenant.id.asc()).offset(offset).limit(limit)
         ).all()
     )
 

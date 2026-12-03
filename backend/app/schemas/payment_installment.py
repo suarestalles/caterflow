@@ -1,4 +1,3 @@
-
 from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
@@ -30,20 +29,14 @@ class PaymentInstallmentCreate(BaseModel):
     def validate_installment(self):
         if self.installment_type == InstallmentType.PERCENTAGE:
             if self.percentage is None:
-                raise ValueError(
-                    "Percentage is required for percentage installments."
-                )
+                raise ValueError("Percentage is required for percentage installments.")
 
         elif self.installment_type == InstallmentType.FIXED:
             if self.amount is None:
-                raise ValueError(
-                    "Amount is required for fixed installments."
-                )
+                raise ValueError("Amount is required for fixed installments.")
 
             if self.percentage is not None:
-                raise ValueError(
-                    "Percentage must be null for fixed installments."
-                )
+                raise ValueError("Percentage must be null for fixed installments.")
 
         return self
 

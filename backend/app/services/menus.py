@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from sqlalchemy import select
@@ -9,12 +8,20 @@ from app.models.menu_item import MenuItem
 from app.models.product import Product
 from app.repositories.menus import (
     archive_menu as repository_archive_menu,
+)
+from app.repositories.menus import (
     create_menu as repository_create_menu,
+)
+from app.repositories.menus import (
     get_menu_by_id,
     get_menu_by_name,
     list_menus,
     replace_menu_items,
+)
+from app.repositories.menus import (
     restore_menu as repository_restore_menu,
+)
+from app.repositories.menus import (
     update_menu as repository_update_menu,
 )
 
@@ -52,9 +59,7 @@ def _validate_menu_name(
     )
 
     if existing:
-        raise MenuAlreadyExistsError(
-            "A menu with this name already exists."
-        )
+        raise MenuAlreadyExistsError("A menu with this name already exists.")
 
 
 def _validate_products(
@@ -63,14 +68,10 @@ def _validate_products(
     product_ids: list[UUID],
 ) -> None:
     if not product_ids:
-        raise InvalidMenuDataError(
-            "A menu must contain at least one product."
-        )
+        raise InvalidMenuDataError("A menu must contain at least one product.")
 
     if len(product_ids) != len(set(product_ids)):
-        raise InvalidMenuDataError(
-            "A product can only appear once in a menu."
-        )
+        raise InvalidMenuDataError("A product can only appear once in a menu.")
 
     query = select(Product.id).where(
         Product.id.in_(product_ids),
@@ -80,10 +81,7 @@ def _validate_products(
     found_ids = set(db.scalars(query).all())
 
     if found_ids != set(product_ids):
-        raise InvalidMenuDataError(
-            "One or more products do not exist or are inactive."
-        )
-
+        raise InvalidMenuDataError("One or more products do not exist or are inactive.")
 
 
 def _build_menu_items(
@@ -96,10 +94,7 @@ def _build_menu_items(
             return item[field]
         return getattr(item, field)
 
-    product_ids = [
-        get_value(item, "product_id")
-        for item in items
-    ]
+    product_ids = [get_value(item, "product_id") for item in items]
 
     _validate_products(
         db,
@@ -118,7 +113,6 @@ def _build_menu_items(
         )
         for item in items
     ]
-
 
 
 def create_menu(
@@ -305,9 +299,7 @@ def restore_menu(
             raise MenuNotFoundError("Menu not found.")
 
         if menu.is_active:
-            raise MenuAlreadyActiveError(
-                "Menu is already active."
-            )
+            raise MenuAlreadyActiveError("Menu is already active.")
 
         _validate_menu_name(
             db,

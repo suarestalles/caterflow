@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from sqlalchemy import func, or_, select
@@ -16,9 +15,7 @@ def get_menu_by_id(
 ) -> Menu | None:
     query = (
         select(Menu)
-        .options(
-            selectinload(Menu.items).selectinload(MenuItem.product)
-        )
+        .options(selectinload(Menu.items).selectinload(MenuItem.product))
         .where(Menu.id == menu_id)
     )
 
@@ -34,9 +31,7 @@ def get_menu_by_name(
     name: str,
     exclude_id: UUID | None = None,
 ) -> Menu | None:
-    query = select(Menu).where(
-        func.lower(Menu.name) == name.strip().lower()
-    )
+    query = select(Menu).where(func.lower(Menu.name) == name.strip().lower())
 
     if exclude_id is not None:
         query = query.where(Menu.id != exclude_id)
@@ -66,17 +61,12 @@ def list_menus(
             )
         )
 
-    count_query = select(func.count()).select_from(
-        query.order_by(None).subquery()
-    )
+    count_query = select(func.count()).select_from(query.order_by(None).subquery())
 
     total = db.scalar(count_query) or 0
 
     query = (
-        query
-        .options(
-            selectinload(Menu.items).selectinload(MenuItem.product)
-        )
+        query.options(selectinload(Menu.items).selectinload(MenuItem.product))
         .order_by(Menu.name.asc())
         .offset(offset)
         .limit(limit)

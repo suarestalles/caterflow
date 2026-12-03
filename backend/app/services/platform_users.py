@@ -1,4 +1,3 @@
-
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -34,9 +33,7 @@ def _response_data(
 ) -> dict:
     if platform_admin_ids is None:
         admin = repository.get_platform_admin(db, user.id)
-        is_platform_admin = (
-            admin is not None and admin.revoked_at is None
-        )
+        is_platform_admin = admin is not None and admin.revoked_at is None
     else:
         is_platform_admin = user.id in platform_admin_ids
 
@@ -65,14 +62,10 @@ def _validate_tenants(
     tenants = repository.get_tenants(db, tenant_ids)
 
     if len(tenants) != len(tenant_ids):
-        raise PlatformUserValidationError(
-            "One or more selected tenants do not exist."
-        )
+        raise PlatformUserValidationError("One or more selected tenants do not exist.")
 
     if any(not tenant.is_active for tenant in tenants):
-        raise PlatformUserValidationError(
-            "Cannot associate users with inactive tenants."
-        )
+        raise PlatformUserValidationError("Cannot associate users with inactive tenants.")
 
 
 def _set_platform_admin(
@@ -97,15 +90,10 @@ def _count_other_owners(
     excluded_membership_id: UUID,
 ) -> int:
     statement = (
-        select(
-            func.count(
-                func.distinct(MembershipRole.membership_id)
-            )
-        )
+        select(func.count(func.distinct(MembershipRole.membership_id)))
         .join(
             Role,
-            (Role.id == MembershipRole.role_id)
-            & (Role.tenant_id == MembershipRole.tenant_id),
+            (Role.id == MembershipRole.role_id) & (Role.tenant_id == MembershipRole.tenant_id),
         )
         .where(
             MembershipRole.tenant_id == tenant_id,
@@ -125,8 +113,7 @@ def _validate_membership_removal(
         select(MembershipRole.id)
         .join(
             Role,
-            (Role.id == MembershipRole.role_id)
-            & (Role.tenant_id == MembershipRole.tenant_id),
+            (Role.id == MembershipRole.role_id) & (Role.tenant_id == MembershipRole.tenant_id),
         )
         .where(
             MembershipRole.tenant_id == membership.tenant_id,
@@ -139,14 +126,15 @@ def _validate_membership_removal(
     if is_owner is None:
         return
 
-    if _count_other_owners(
-        db,
-        membership.tenant_id,
-        membership.id,
-    ) == 0:
-        raise PlatformUserValidationError(
-            "Cannot remove the last Owner of a tenant."
+    if (
+        _count_other_owners(
+            db,
+            membership.tenant_id,
+            membership.id,
         )
+        == 0
+    ):
+        raise PlatformUserValidationError("Cannot remove the last Owner of a tenant.")
 
 
 def _sync_memberships(
@@ -157,10 +145,7 @@ def _sync_memberships(
     _validate_tenants(db, tenant_ids)
 
     current_memberships = repository.get_memberships(db, user.id)
-    current_by_tenant = {
-        membership.tenant_id: membership
-        for membership in current_memberships
-    }
+    current_by_tenant = {membership.tenant_id: membership for membership in current_memberships}
 
     requested_ids = set(tenant_ids)
 
@@ -207,10 +192,7 @@ def list_users(
 
     platform_admin_ids = repository.get_active_platform_admin_ids(db)
 
-    return [
-        _response_data(db, user, platform_admin_ids)
-        for user in users
-    ], total
+    return [_response_data(db, user, platform_admin_ids) for user in users], total
 
 
 def get_user(db: Session, user_id: UUID) -> dict:
@@ -287,27 +269,15 @@ def update_user(
         raise PlatformUserNotFoundError
 
     current_admin = repository.get_platform_admin(db, user.id)
-    currently_platform_admin = (
-        current_admin is not None
-        and current_admin.revoked_at is None
-    )
+    currently_platform_admin = current_admin is not None and current_admin.revoked_at is None
 
     final_platform_admin = (
-        is_platform_admin
-        if is_platform_admin is not None
-        else currently_platform_admin
+        is_platform_admin if is_platform_admin is not None else currently_platform_admin
     )
 
-    current_tenant_ids = [
-        membership.tenant_id
-        for membership in user.memberships
-    ]
+    current_tenant_ids = [membership.tenant_id for membership in user.memberships]
 
-    final_tenant_ids = (
-        tenant_ids
-        if tenant_ids is not None
-        else current_tenant_ids
-    )
+    final_tenant_ids = tenant_ids if tenant_ids is not None else current_tenant_ids
 
     _validate_final_access(
         final_platform_admin,
@@ -327,21 +297,14 @@ def update_user(
         if existing_user is not None and existing_user.id != user.id:
             raise PlatformUserAlreadyExistsError
 
-    if (
-        currently_platform_admin
-        and not final_platform_admin
-    ):
+    if currently_platform_admin and not final_platform_admin:
         if user.id == current_admin_id:
-            raise PlatformUserValidationError(
-                "You cannot revoke your own platform admin access."
-            )
+            raise PlatformUserValidationError("You cannot revoke your own platform admin access.")
 
         active_admin_ids = repository.get_active_platform_admin_ids(db)
 
         if len(active_admin_ids) <= 1:
-            raise PlatformUserValidationError(
-                "Cannot revoke the last active Platform Admin."
-            )
+            raise PlatformUserValidationError("Cannot revoke the last active Platform Admin.")
 
     try:
         if full_name is not None:
@@ -397,16 +360,13 @@ def activate_user(
         raise
 
 
-
 def deactivate_user(
     db: Session,
     user_id: UUID,
     current_admin_id: UUID,
 ) -> dict:
     if user_id == current_admin_id:
-        raise PlatformUserValidationError(
-            "You cannot deactivate your own account."
-        )
+        raise PlatformUserValidationError("You cannot deactivate your own account.")
 
     user = repository.get_user(db, user_id)
 
@@ -419,16 +379,11 @@ def deactivate_user(
     # Prevent deactivating the last active Platform Admin.
     platform_admin = repository.get_platform_admin(db, user.id)
 
-    if (
-        platform_admin is not None
-        and platform_admin.revoked_at is None
-    ):
+    if platform_admin is not None and platform_admin.revoked_at is None:
         active_admin_ids = repository.get_active_platform_admin_ids(db)
 
         if len(active_admin_ids) <= 1:
-            raise PlatformUserValidationError(
-                "Cannot deactivate the last active Platform Admin."
-            )
+            raise PlatformUserValidationError("Cannot deactivate the last active Platform Admin.")
 
     # Prevent leaving a tenant without an Owner.
     for membership in user.memberships:

@@ -52,9 +52,7 @@ def create_tenant_invitation(
             raise TenantInvitationNotFoundError("Tenant not found.")
 
         if not tenant.is_active:
-            raise TenantInvitationValidationError(
-                "Cannot invite users to an inactive tenant."
-            )
+            raise TenantInvitationValidationError("Cannot invite users to an inactive tenant.")
 
         role = repository.get_role(db, tenant_id, role_id)
 
@@ -67,9 +65,7 @@ def create_tenant_invitation(
 
         if user is not None:
             if not user.is_active:
-                raise TenantInvitationValidationError(
-                    "Cannot invite an inactive user account."
-                )
+                raise TenantInvitationValidationError("Cannot invite an inactive user account.")
 
             membership = repository.get_membership(
                 db,
@@ -78,9 +74,7 @@ def create_tenant_invitation(
             )
 
             if membership is not None:
-                raise TenantInvitationConflictError(
-                    "This user already belongs to the tenant."
-                )
+                raise TenantInvitationConflictError("This user already belongs to the tenant.")
 
         repository.revoke_pending_invites(
             db,
@@ -120,9 +114,7 @@ def _get_invitation(db: Session, raw_token: str):
         raise
 
     if action_token.tenant_id is None or action_token.role_id is None:
-        raise TenantInvitationValidationError(
-            "Invalid tenant invitation."
-        )
+        raise TenantInvitationValidationError("Invalid tenant invitation.")
 
     return action_token
 
@@ -141,9 +133,7 @@ def _validate_invitation_target(
         raise TenantInvitationNotFoundError("Tenant not found.")
 
     if not tenant.is_active:
-        raise TenantInvitationValidationError(
-            "This tenant is currently inactive."
-        )
+        raise TenantInvitationValidationError("This tenant is currently inactive.")
 
     role = repository.get_role(
         db,
@@ -152,9 +142,7 @@ def _validate_invitation_target(
     )
 
     if role is None:
-        raise TenantInvitationValidationError(
-            "The invitation role is no longer available."
-        )
+        raise TenantInvitationValidationError("The invitation role is no longer available.")
 
     return tenant, role
 
@@ -171,9 +159,7 @@ def _complete_acceptance(
     )
 
     if membership is not None:
-        raise TenantInvitationConflictError(
-            "This user already belongs to the tenant."
-        )
+        raise TenantInvitationConflictError("This user already belongs to the tenant.")
 
     membership = repository.create_membership(
         db=db,
@@ -217,8 +203,7 @@ def accept_tenant_invitation_for_new_user(
 
         if action_token.user_id is not None:
             raise TenantInvitationValidationError(
-                "This invitation belongs to an existing account. "
-                "Sign in to accept it."
+                "This invitation belongs to an existing account. Sign in to accept it."
             )
 
         _validate_invitation_target(db, action_token)
@@ -230,8 +215,7 @@ def accept_tenant_invitation_for_new_user(
 
         if existing_user is not None:
             raise TenantInvitationConflictError(
-                "An account with this email already exists. "
-                "Sign in to accept the invitation."
+                "An account with this email already exists. Sign in to accept the invitation."
             )
 
         user = repository.create_user(
@@ -257,8 +241,7 @@ def accept_tenant_invitation_for_new_user(
     except IntegrityError:
         db.rollback()
         raise TenantInvitationConflictError(
-            "The invitation could not be accepted because the account "
-            "or membership already exists."
+            "The invitation could not be accepted because the account or membership already exists."
         ) from None
 
     except Exception:
@@ -276,9 +259,7 @@ def accept_tenant_invitation_for_existing_user(
 
         if action_token.user_id is not None:
             if action_token.user_id != authenticated_user_id:
-                raise TenantInvitationValidationError(
-                    "This invitation belongs to another account."
-                )
+                raise TenantInvitationValidationError("This invitation belongs to another account.")
 
         user = repository.get_user_by_email(
             db,
@@ -291,9 +272,7 @@ def accept_tenant_invitation_for_existing_user(
             )
 
         if not user.is_active:
-            raise TenantInvitationValidationError(
-                "This user account is inactive."
-            )
+            raise TenantInvitationValidationError("This user account is inactive.")
 
         _validate_invitation_target(db, action_token)
 
@@ -313,8 +292,7 @@ def accept_tenant_invitation_for_existing_user(
     except IntegrityError:
         db.rollback()
         raise TenantInvitationConflictError(
-            "The invitation could not be accepted because the membership "
-            "already exists."
+            "The invitation could not be accepted because the membership already exists."
         ) from None
 
     except Exception:

@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
@@ -126,14 +125,8 @@ class EventFinancialAdjustment(Abstract, TenantScoped):
     created_installment = relationship(
         "PaymentInstallment",
         primaryjoin=lambda: (
-            (
-                PaymentInstallment.id
-                == foreign(EventFinancialAdjustment.created_installment_id)
-            )
-            & (
-                PaymentInstallment.tenant_id
-                == EventFinancialAdjustment.tenant_id
-            )
+            (PaymentInstallment.id == foreign(EventFinancialAdjustment.created_installment_id))
+            & (PaymentInstallment.tenant_id == EventFinancialAdjustment.tenant_id)
         ),
         uselist=False,
         overlaps="created_by_adjustment",

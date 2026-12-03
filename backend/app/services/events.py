@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from uuid import UUID
 
@@ -6,8 +5,8 @@ from sqlalchemy.orm import Session
 
 from app.models.event import Event, EventStatus
 from app.repositories import clients as client_repository
-from app.repositories import events as event_repository
 from app.repositories import event_staff_assignments as assignment_repository
+from app.repositories import events as event_repository
 
 
 class EventNotFoundError(Exception):
@@ -20,6 +19,7 @@ class EventClientNotFoundError(Exception):
 
 class InvalidEventDataError(Exception):
     pass
+
 
 class EventHasOpenStaffAssignmentsError(Exception):
     pass
@@ -49,14 +49,8 @@ def list_events(
     starts_at_from: datetime | None = None,
     starts_at_to: datetime | None = None,
 ) -> tuple[list[Event], int]:
-    if (
-        starts_at_from is not None
-        and starts_at_to is not None
-        and starts_at_from > starts_at_to
-    ):
-        raise InvalidEventDataError(
-            "The start date filter cannot be after the end date filter."
-        )
+    if starts_at_from is not None and starts_at_to is not None and starts_at_from > starts_at_to:
+        raise InvalidEventDataError("The start date filter cannot be after the end date filter.")
 
     return event_repository.list_events(
         db,
@@ -127,9 +121,7 @@ def update_event(
     updated_data = data.copy()
 
     if not updated_data:
-        raise InvalidEventDataError(
-            "At least one field must be provided."
-        )
+        raise InvalidEventDataError("At least one field must be provided.")
 
     if "client_id" in updated_data:
         _validate_client(
@@ -148,9 +140,7 @@ def update_event(
     if "status" in updated_data:
         new_status = _normalize_status(updated_data["status"])
         if new_status == EventStatus.COMPLETED.value:
-            raise InvalidEventDataError(
-                "Events must be completed through the closeout endpoint."
-            )
+            raise InvalidEventDataError("Events must be completed through the closeout endpoint.")
         _validate_status_transition(
             current_status=event.status,
             new_status=new_status,
@@ -182,9 +172,7 @@ def cancel_event(
         EventStatus.COMPLETED.value,
         EventStatus.CANCELLED.value,
     }:
-        raise InvalidEventDataError(
-            "Completed or already cancelled events cannot be cancelled."
-        )
+        raise InvalidEventDataError("Completed or already cancelled events cannot be cancelled.")
 
     try:
         event = event_repository.update_event(
@@ -199,6 +187,7 @@ def cancel_event(
         db.rollback()
         raise
 
+
 def complete_event(
     db: Session,
     *,
@@ -207,17 +196,14 @@ def complete_event(
     event = get_event(db, event_id=event_id)
 
     if event.status != EventStatus.IN_PROGRESS.value:
-        raise InvalidEventDataError(
-            "Only in-progress events can be completed."
-        )
+        raise InvalidEventDataError("Only in-progress events can be completed.")
 
     if assignment_repository.has_open_event_staff_assignments(
         db,
         event_id=event_id,
     ):
         raise EventHasOpenStaffAssignmentsError(
-            "All staff assignments must be completed or cancelled "
-            "before completing the event."
+            "All staff assignments must be completed or cancelled before completing the event."
         )
 
     try:
@@ -245,9 +231,7 @@ def _validate_client(
     )
 
     if client is None or client.archived_at is not None:
-        raise EventClientNotFoundError(
-            "An active client from this tenant is required."
-        )
+        raise EventClientNotFoundError("An active client from this tenant is required.")
 
 
 def _validate_date_range(
@@ -256,19 +240,13 @@ def _validate_date_range(
     ends_at: datetime,
 ) -> None:
     if starts_at.tzinfo is None or starts_at.utcoffset() is None:
-        raise InvalidEventDataError(
-            "Event start date must include timezone information."
-        )
+        raise InvalidEventDataError("Event start date must include timezone information.")
 
     if ends_at.tzinfo is None or ends_at.utcoffset() is None:
-        raise InvalidEventDataError(
-            "Event end date must include timezone information."
-        )
+        raise InvalidEventDataError("Event end date must include timezone information.")
 
     if starts_at >= ends_at:
-        raise InvalidEventDataError(
-            "Event end must be after event start."
-        )
+        raise InvalidEventDataError("Event end must be after event start.")
 
 
 def _normalize_status(status: EventStatus | str) -> str:
@@ -278,9 +256,7 @@ def _normalize_status(status: EventStatus | str) -> str:
     try:
         return EventStatus(status).value
     except ValueError as exc:
-        raise InvalidEventDataError(
-            "Invalid event status."
-        ) from exc
+        raise InvalidEventDataError("Invalid event status.") from exc
 
 
 def _validate_status_transition(
@@ -298,6 +274,5 @@ def _validate_status_transition(
 
     if new_status not in allowed_statuses:
         raise InvalidEventDataError(
-            f"Invalid event status transition: "
-            f"{current_status} -> {new_status}."
+            f"Invalid event status transition: {current_status} -> {new_status}."
         )

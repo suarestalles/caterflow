@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 from uuid import UUID
 
@@ -43,17 +42,13 @@ def _get_installment_balance(
     installment: PaymentInstallment,
 ) -> Decimal:
     payments_total = db.scalar(
-        select(
-            func.coalesce(func.sum(Payment.amount), Decimal("0"))
-        ).where(
+        select(func.coalesce(func.sum(Payment.amount), Decimal("0"))).where(
             Payment.installment_id == installment.id,
         )
     ) or Decimal("0")
 
     completed_refunds = db.scalar(
-        select(
-            func.coalesce(func.sum(PaymentRefund.amount), Decimal("0"))
-        )
+        select(func.coalesce(func.sum(PaymentRefund.amount), Decimal("0")))
         .join(
             Payment,
             PaymentRefund.payment_id == Payment.id,
@@ -71,17 +66,11 @@ def _get_installment_balance(
                 Decimal("0"),
             )
         ).where(
-            EventFinancialAdjustmentAllocation.installment_id
-            == installment.id,
+            EventFinancialAdjustmentAllocation.installment_id == installment.id,
         )
     ) or Decimal("0")
 
-    balance = (
-        installment.amount
-        - payments_total
-        + completed_refunds
-        - discounts_total
-    )
+    balance = installment.amount - payments_total + completed_refunds - discounts_total
 
     return max(balance, Decimal("0"))
 
@@ -120,8 +109,7 @@ def _create_discount_refunds(
             )
             .join(
                 PaymentSchedule,
-                PaymentInstallment.payment_schedule_id
-                == PaymentSchedule.id,
+                PaymentInstallment.payment_schedule_id == PaymentSchedule.id,
             )
             .where(PaymentSchedule.event_id == event_id)
             .order_by(Payment.received_at.desc(), Payment.id)
@@ -189,11 +177,7 @@ def create_financial_adjustment(
     recorded_by_user_id: UUID,
 ) -> EventFinancialAdjustment:
     try:
-        event = db.scalar(
-            select(Event)
-            .where(Event.id == data.event_id)
-            .with_for_update()
-        )
+        event = db.scalar(select(Event).where(Event.id == data.event_id).with_for_update())
 
         if event is None:
             raise HTTPException(
@@ -202,9 +186,7 @@ def create_financial_adjustment(
             )
 
         schedule = db.scalar(
-            select(PaymentSchedule)
-            .where(PaymentSchedule.event_id == event.id)
-            .with_for_update()
+            select(PaymentSchedule).where(PaymentSchedule.event_id == event.id).with_for_update()
         )
 
         if schedule is None:
@@ -226,11 +208,9 @@ def create_financial_adjustment(
         )
 
         if data.adjustment_type == FinancialAdjustmentType.ADDITIONAL:
-            next_number = (
-                payment_installments.get_next_installment_number(
-                    db,
-                    schedule.id,
-                )
+            next_number = payment_installments.get_next_installment_number(
+                db,
+                schedule.id,
             )
 
             installment = PaymentInstallment(

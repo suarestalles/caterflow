@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from sqlalchemy import select
@@ -34,8 +33,7 @@ def list_by_adjustment_id(
     stmt = (
         select(EventFinancialAdjustmentAllocation)
         .where(
-            EventFinancialAdjustmentAllocation.adjustment_id
-            == adjustment_id,
+            EventFinancialAdjustmentAllocation.adjustment_id == adjustment_id,
         )
         .order_by(EventFinancialAdjustmentAllocation.created_at)
     )
@@ -50,8 +48,7 @@ def list_by_installment_id(
     stmt = (
         select(EventFinancialAdjustmentAllocation)
         .where(
-            EventFinancialAdjustmentAllocation.installment_id
-            == installment_id,
+            EventFinancialAdjustmentAllocation.installment_id == installment_id,
         )
         .order_by(EventFinancialAdjustmentAllocation.created_at)
     )

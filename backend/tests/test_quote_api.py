@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 from uuid import uuid4
 
@@ -17,7 +16,6 @@ from app.db.session import get_db
 from app.db.tenant_session import TenantSession
 from app.main import app
 from app.models.client import Client
-from app.models.event import Event
 from app.models.membership import Membership
 from app.models.membership_role import MembershipRole
 from app.models.permission import Permission
@@ -56,6 +54,7 @@ def create_client_for_tenant(db_session, tenant):
     db_session.add(client)
     db_session.flush()
     return client
+
 
 def create_product_for_tenant(db_session, tenant, **overrides):
     data = {
@@ -104,9 +103,7 @@ def assign_permissions(
     for permission_code in permission_codes:
         code = permission_code.value
 
-        permission = db_session.scalar(
-            select(Permission).where(Permission.code == code)
-        )
+        permission = db_session.scalar(select(Permission).where(Permission.code == code))
 
         if permission is None:
             permission = Permission(
@@ -146,11 +143,7 @@ def api_client_factory(db_session, permissions=None):
     )
 
     def override_auth_context():
-        return AuthContext(
-            user=user,
-            tenant_id=tenant.id,
-            session_id=uuid4()
-        )
+        return AuthContext(user=user, tenant_id=tenant.id, session_id=uuid4())
 
     def override_tenant_db():
         tenant_db = TenantSession(
@@ -414,13 +407,6 @@ def test_update_quote_without_permission_returns_403(db_session):
     try:
         quote_client = create_client_for_tenant(db_session, tenant)
 
-        with client:
-            created = client.post(
-                "/api/v1/quotes/",
-                json=create_quote_payload(quote_client.id),
-            )
-
-        # Cria um orçamento diretamente para testar apenas a permissão.
         from app.services.quotes import create_quote
 
         db = TenantSession(
@@ -528,9 +514,7 @@ def test_duplicate_quote_returns_201_and_creates_draft(
     assert duplicated["quote_number"] != original["quote_number"]
     assert duplicated["status"] == "draft"
     assert duplicated["client_id"] == original["client_id"]
-    assert float(duplicated["total_amount"]) == float(
-        original["total_amount"]
-    )
+    assert float(duplicated["total_amount"]) == float(original["total_amount"])
 
 
 def test_duplicate_quote_without_create_permission_returns_403(
@@ -873,7 +857,6 @@ def test_duplicate_quote_preserves_catalog_product_snapshot(
 
     assert duplicated["subtotal"] == original["subtotal"]
     assert duplicated["total_amount"] == original["total_amount"]
-
 
 
 def create_accept_quote_payload(**overrides):

@@ -1,4 +1,3 @@
-
 from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import uuid4
@@ -85,9 +84,7 @@ def assign_permissions(
     for permission_code in permission_codes:
         code = permission_code.value
 
-        permission = db_session.scalar(
-            select(Permission).where(Permission.code == code)
-        )
+        permission = db_session.scalar(select(Permission).where(Permission.code == code))
 
         if permission is None:
             permission = Permission(
@@ -128,11 +125,7 @@ def api_client_factory(
     )
 
     def override_auth_context():
-        return AuthContext(
-            user=user,
-            tenant_id=tenant.id,
-            session_id=uuid4()
-        )
+        return AuthContext(user=user, tenant_id=tenant.id, session_id=uuid4())
 
     def override_tenant_db():
         tenant_db = TenantSession(
@@ -199,6 +192,7 @@ def create_persisted_event(
     db_session.add(event)
     db_session.flush()
     return event
+
 
 def create_in_progress_event(
     db_session: Session,
@@ -529,7 +523,6 @@ def test_cancel_completed_event_returns_422(db_session, api_client):
         )
 
     assert response.status_code == 422
-
 
 
 def test_events_without_authentication_return_401(db_session):

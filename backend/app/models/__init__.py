@@ -1,4 +1,3 @@
-
 from app.models.client import Client
 from app.models.employee import Employee
 from app.models.employee_compensation_payment import EmployeeCompensationPayment
@@ -35,8 +34,8 @@ from app.models.role import Role
 from app.models.role_permission import RolePermission
 from app.models.security_audit_log import SecurityAuditAction, SecurityAuditLog
 from app.models.tenant import Tenant
-from app.models.tenant_selection_token import TenantSelectionToken
 from app.models.tenant_scoped import TenantScoped
+from app.models.tenant_selection_token import TenantSelectionToken
 from app.models.user import User
 from app.models.user_action_token import UserActionToken
 

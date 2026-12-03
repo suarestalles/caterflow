@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -54,7 +53,6 @@ def create_employee_endpoint(
     response_model=EmployeeListResponse,
     dependencies=[Depends(require_permission(PermissionCode.STAFF_READ))],
 )
-
 def list_employees_endpoint(
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=100),
