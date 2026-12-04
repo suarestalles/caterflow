@@ -1,9 +1,9 @@
 Development Roadmap
 Project: CaterFlow
 Document: Development Roadmap
-Version: 0.2
-Status: In development — core backend modules implemented; Expenses and remaining MVP workflows pending
-Last updated: November 27, 2026
+Version: 0.3
+Status: Core backend and tenant-facing modules implemented; MVP integration, validation, and production readiness pending
+Last updated: December 4, 2026
 
 ## 1. Purpose
 This document defines the implementation roadmap for CaterFlow.
@@ -51,45 +51,60 @@ The status applies to the milestone as a whole. Individual delivered components 
 
 ### 3.1 Overall status
 
-CaterFlow has a working backend foundation and several implemented business modules.
+CaterFlow has a functional backend foundation and implemented commercial, operational, and financial modules.
 
 The backend currently includes:
-- Authentication and global user identity.
+- Authentication and user identity.
 - Tenant membership and RBAC.
 - Platform Admin authentication and administration.
 - Clients.
-- Products and product categories.
-- Quotes.
+- Products, categories, and menus.
+- Quotes and quotation item management.
 - Events.
-- Workforce.
-- Payments.
+- Workforce management.
+- Payment installments and payment registration.
+- Expenses and expense categories.
+- Employee-related payments.
+- Financial summaries, reporting, and financial audit capabilities.
 
-The frontend foundation and Platform Admin application are implemented, including tenant and global user management.
+The frontend includes the Platform Admin application and tenant-facing interfaces for the core business modules, including clients, catalog, menus, quotations, events, workforce, payments, and expenses.
 
-The tenant-facing frontend remains under development.
+The application has a substantial automated backend test suite and the frontend build and validation workflows have been exercised.
 
-The next backend objective is the Expenses module, followed by financial reconciliation and the completion of the commercial-to-operational workflow.
+The remaining work is primarily focused on:
+- Completing the formal quotation approval and quotation-to-event conversion workflow.
+- Validating the integration between commercial, operational, and financial modules.
+- Completing financial reconciliation and reporting.
+- Finishing tenant configuration and localization requirements.
+- Implementing quotation document generation and persistent file storage.
+- Completing security, operational, and production-readiness requirements.
+- Conducting end-to-end validation with the initial catering business.
 
-The complete MVP workflow, reporting, production deployment and initial business validation are not yet complete.
+The application is not yet production-deployed. The current implementation should be considered ready for continued MVP validation, not a completed production release.
 
 ### 3.2 Implemented components
-Area	Current implementation	Status
-Backend foundation	FastAPI, SQLAlchemy 2.x, Pydantic, database session management, Alembic, and pytest setup	Completed for the current backend scope
-Authentication	User authentication, password hashing, access-token handling, and refresh-token infrastructure	Implemented; full identity roadmap remains partial
-Multi-tenancy	Tenant context and application-level tenant-scoped database access	Implemented
-Authorization	Permission catalog, tenant roles, role-permission assignments, membership-role assignments, and permission dependencies	Implemented for the current backend scope
-Clients	Tenant-scoped client CRUD, PF/PJ data, validation, search/pagination, and logical archiving	Completed for the current module scope
-Events	Tenant-scoped event CRUD, client association, date and guest validation, status transitions, and cancellation	Completed for the current module scope; quote conversion and workforce remain pending
-Products and services	Shared Product model differentiated by type, categories/subcategories, SKU, prices, units, search/pagination, and logical archiving	Completed for the current module scope
-Quotes	Quote CRUD, sequential numbering per tenant, item management, totals, discounts, taxes, sending, and duplication	Implemented; full quotation lifecycle remains partial
-Product-to-quote integration	Optional product reference, unit and commercial snapshots, negotiated prices, tenant validation, and preservation during duplication	Completed for the implemented integration scope
-Automated tests	Repository, service, API, authorization, tenant-isolation, and integration tests for implemented backend modules	Implemented; full regression suite must continue to be run
-Platform Administration	Platform authentication, tenant CRUD and lifecycle management, global user management, Platform Admin privileges and membership administration	Implemented
-Workforce	Employee and freelancer management, event assignments and compensation-related functionality	Backend implemented
-Payments	Payment installments, payment registration, balance tracking and payment status handling	Backend implemented
-Expenses	Expense registration, categories, event association and financial validation	Not started
-Frontend Platform Admin	Protected platform routes, dashboard, tenant management and global user management	Implemented
-Tenant Frontend	Business application interfaces for tenant users	Under development
+| Area | Current implementation | Status |
+| --- | --- | --- |
+| Backend foundation | FastAPI, SQLAlchemy 2.x, Pydantic, Alembic, PostgreSQL and pytest infrastructure | Implemented |
+| Authentication | Tenant and platform authentication, JWT, refresh-token rotation and session revocation | Implemented; complete identity lifecycle remains partial |
+| Multi-tenancy | Tenant context, TenantSession, ORM filtering and resource ownership validation | Implemented at application level |
+| Authorization | RBAC, permission catalog, role assignments and backend permission dependencies | Implemented |
+| Clients | Tenant-scoped CRUD, search, validation, archiving and restoration | Implemented |
+| Products and services | Product/service catalog, categories, subcategories, filtering, archiving and restoration | Implemented |
+| Menus | Menu management, menu items, permissions and tenant-scoped persistence | Implemented |
+| Quotes | Quote creation, detail, editing, duplication, item management and status workflows | Implemented; formal approval/versioning and conversion remain partial |
+| Events | Event management, lifecycle, client association, staff assignments and financial information | Implemented; formal quote conversion remains pending |
+| Workforce | Employees, freelancers, compensation configuration and event assignments | Implemented |
+| Payments | Payment installments, registrations, balances and payment status management | Implemented |
+| Employee payments | Employee-related payment records and financial integration | Implemented |
+| Expenses | Expense registration, categories, event association and financial validation | Implemented |
+| Financial management | Financial summaries, event financial information, receivables and financial audit capabilities | Partially implemented; complete reconciliation remains pending |
+| Reporting | Financial overview and reporting capabilities | Partially implemented |
+| Automated tests | Backend repository, service, API, authorization, tenant-isolation and workflow tests | Implemented; broader frontend and end-to-end coverage remains pending |
+| Platform Administration | Platform authentication, tenant management and global user administration | Implemented |
+| Tenant Frontend | Tenant-facing business interfaces for core commercial, operational and financial modules | Implemented for the current MVP scope |
+| Localization | Portuguese, Spanish and English infrastructure | Partially implemented; complete translation and tenant-specific settings remain pending |
+| Storage and documents | Persistent file storage and quotation PDF generation | Not started |
 
 ### 3.3 Important architectural decisions
 The following decisions are part of the current implementation and must be respected by future work:
@@ -106,38 +121,52 @@ The following decisions are part of the current implementation and must be respe
 - Changes to a catalog product must not silently change existing quote item names, descriptions, units, or prices.
 - Product and quote data must remain tenant-scoped.
 - Alembic migrations are the mechanism for evolving development and production database schemas.
-- The current test database fixture uses an isolated database named caterflow_test. Any destructive test-database reset must retain the explicit database-name safety check. Migration-based test database setup remains a future improvement.
+- The current test database fixture uses an isolated database named caterflow_test. Any destructive test-database reset must retain the explicit database-name safety check. 
+- Menus are managed as a distinct business module and are not equivalent to product categories.
+- Quote items preserve commercial snapshots independently of subsequent catalog changes.
+- An optional quote-to-event association does not constitute a formal quotation conversion workflow.
+- Event operational completion and financial settlement are separate business processes.
+- Payment records, employee payments, expenses, and financial adjustments must preserve their historical integrity.
+- Financial summaries must be derived from validated source records and must not double-count workforce costs.
+- Expense records are implemented, but receipt attachments and persistent file storage remain pending.
+- The frontend communicates with the backend through Next.js Route Handlers acting as a Backend-for-Frontend layer.
+- Authentication tokens are managed through server-side HttpOnly cookies.
+- The initial supported interface locales are Portuguese, Spanish, and English; complete translation coverage and tenant-specific locale configuration remain pending.
+Migration-based test database setup remains a future improvement.
 
 ### 3.4 Current next development focus
 
-The next implementation work should complete the financial tracking foundation before moving into reporting.
+The current development stage is focused on integration, business validation, and completion of the remaining MVP workflows.
 
 Recommended sequence:
 
-1. Implement the Expenses backend module, including persistence, categories, event association, authorization and financial validation.
-2. Validate integration between Workforce, Payments and Expenses, especially historical compensation and prevention of duplicate workforce cost recognition.
-3. Complete the quotation approval and approved-quotation-to-event conversion workflows, preserving commercial snapshots and ensuring idempotency.
-4. Implement tenant-facing frontend interfaces for the completed backend modules.
-5. Implement operational and financial reporting using validated source records.
-6. Complete company settings, localization, document generation and production requirements.
+1. Complete the formal quotation approval and approved-quotation-to-event conversion workflows, including authorization, snapshot preservation, and idempotency.
+2. Validate the complete commercial-to-operational workflow using the existing tenant-facing interfaces.
+3. Validate financial integration across payment installments, payment registrations, employee payments, expenses, and event financial summaries.
+4. Complete reporting requirements and the dashboard indicators still pending, including quotations approaching expiration.
+5. Complete tenant company settings and remaining localization requirements.
+6. Implement quotation PDF generation and persistent file storage.
+7. Complete production security, deployment, backup, monitoring, and operational requirements.
+8. Conduct controlled MVP validation with the initial catering business and prioritize feedback-driven corrections.
 
-The backend module contracts should be kept stable and documented so frontend development can proceed in parallel when the relevant API scope is ready.
+The existing modules should be integrated and validated before introducing additional business scope.
 
-Tenant configuration requirements must be introduced when concrete workflows depend on them, without treating the entire M2 milestone as complete.
+The next development decisions should prioritize gaps that prevent a complete and reliable business workflow rather than adding unrelated features.
 
 ## 4. Milestone Overview
-Milestone	Name	Priority	Current status
-M0	Project Foundation	Critical	Partially completed — backend foundation implemented; frontend and full CI criteria remain to be verified
-M1	Authentication and Multi-Tenancy	Critical	Partially completed — authentication, tenant isolation, RBAC, Platform Admin authentication and global user administration implemented; remaining identity lifecycle and tenant configuration requirements pending.
-M2	Tenant Configuration and Business Foundations	High	Partially completed — role and membership foundations exist; company and operational configuration remain pending
-M3	Customers and Catalog	High	Partially completed — Clients and Products/Services modules implemented; broader catalog/menu scope remains pending
-M4	Pricing and Quotations	Critical	Partially completed — quote management and catalog integration implemented; approval/versioning/documents/payment terms remain pending
-M5	Events and Workforce	Critical	Partially completed — Events and Workforce backend modules implemented; quotation conversion and tenant-facing operational interfaces pending.
-M6	Payments and Expenses	Critical	Partially completed — Payments backend implemented; Expenses module not started.
-M7	Dashboard and Financial Reporting	High	Not started
-M8	Localization and Document Generation	High	Not started
-M9	Security, Quality, and Production Readiness	Critical	Partially completed — automated backend tests and tenant/RBAC controls exist; formal production-readiness work remains
-M10	Cloud Deployment and Initial Validation	Critical	Not started
+| Milestone | Name | Priority | Current status |
+| --- | --- | --- | --- |
+| M0 | Project Foundation | Critical | Partially completed — backend and frontend foundations implemented; full application containerization and CI remain pending |
+| M1 | Authentication and Multi-Tenancy | Critical | Partially completed — authentication, tenant isolation, RBAC and tenant selection implemented; remaining identity lifecycle and UX requirements pending |
+| M2 | Tenant Configuration and Business Foundations | High | Partially completed — identity, roles and membership foundations implemented; company settings and business configuration pending |
+| M3 | Customers and Catalog | High | Implemented for core scope — clients, products, categories and menus available; further business validation may identify additional requirements |
+| M4 | Pricing and Quotations | Critical | Partially completed — quote management and status workflows implemented; formal approval, versioning and document generation remain pending |
+| M5 | Events and Workforce | Critical | Partially completed — event and workforce modules with tenant-facing interfaces implemented; formal quote conversion remains pending |
+| M6 | Payments and Expenses | Critical | Partially completed — payment, employee payment and expense capabilities implemented; complete financial reconciliation remains pending |
+| M7 | Dashboard and Financial Reporting | High | Partially completed — financial overview and reporting capabilities exist; complete reporting scope and remaining dashboard indicators pending |
+| M8 | Localization and Document Generation | High | Partially completed — localization foundations implemented; complete translations, PDF generation and storage pending |
+| M9 | Security, Quality, and Production Readiness | Critical | Partially completed — foundational security controls and backend tests implemented; production security and operational validation pending |
+| M10 | Cloud Deployment and Initial Validation | Critical | Not started — production deployment and controlled business validation pending |
 
 
 The sequence may be adjusted when implementation reveals dependencies or risks that require a different order. Any change must be reflected in this roadmap.
@@ -178,15 +207,20 @@ Documentation:
 Implemented
 - Backend project foundation with FastAPI.
 - SQLAlchemy 2.x models and database session management.
-- Alembic migration setup and sequential schema migrations.
+- Alembic migration setup and schema migrations.
 - Pydantic schemas.
 - Pytest configuration and isolated PostgreSQL test database.
 - Backend configuration and API versioning.
+- Next.js frontend with TypeScript and Tailwind CSS.
+- Shared frontend application layout and tenant/platform application structure.
+- Frontend API communication through Next.js Route Handlers.
+- Local PostgreSQL development environment through Docker Compose.
+- Development and architecture documentation.
 Pending / To be verified
-- Frontend initialization and its acceptance criteria.
-- Full local Docker Compose workflow for the application stack.
+- Full local Docker Compose workflow for the complete application stack.
 - Initial CI pipeline and automated CI validation.
-- Complete centralized error-handling and setup-documentation review against the original acceptance criteria.
+- Complete centralized error-handling review against the original acceptance criteria.
+- Final review of setup documentation and reproducibility on a clean environment.
 Deliverables
 - Running FastAPI application.
 - Running Next.js application.
@@ -250,13 +284,19 @@ Implemented
 - Permission catalog and require_permission authorization dependency.
 - Effective permissions based on assigned role permissions.
 - Automated tests for authentication, authorization, and tenant isolation.
+- Separate tenant and platform authentication contexts.
+- Tenant selection flow for users with multiple tenant memberships.
+- Short-lived tenant-selection tokens.
+- Refresh-token rotation, reuse detection and token-family revocation.
+- Server-side HttpOnly authentication cookie management through the frontend BFF.
+- Platform administrator authentication and authorization separation.
 Pending / To be verified
 - Password recovery workflow.
 - Email verification workflow, if required for the selected release.
-- Complete logout and refresh-token revocation behavior against the final authentication requirements.
-- Tenant selection/switching user experience and complete lifecycle workflows.
-- Authentication rate limiting.
-- Any remaining role templates or permission-management user interfaces.
+- Authentication rate limiting and brute-force protection.
+- Complete in-app tenant switching experience.
+- Remaining user invitation and membership lifecycle workflows.
+- Additional role and permission-management UX where required.
 Deliverables
 - Identity module.
 - Tenants module.
@@ -308,6 +348,11 @@ Infrastructure:
 Implemented
 - Tenant records and tenant membership foundations.
 - Tenant roles, memberships, and permission assignments are implemented as part of the current identity/RBAC foundation.
+- Tenant membership and role foundations.
+- Tenant-specific authorization through assigned roles and permissions.
+- Initial platform-level tenant administration.
+- Initial locale infrastructure for Portuguese, Spanish, and English.
+- Initial application defaults for EUR and Europe/Madrid.
 Pending
 - Tenant company profile and settings model/API.
 - Company address and tax identification configuration.
@@ -318,6 +363,7 @@ Pending
 - User invitation and complete membership lifecycle workflows.
 - Audit logging.
 - Company profile and user/membership management interfaces.
+- Complete company profile and settings interface.  
 Deliverables
 - Tenant settings module.
 - Company profile interface.
@@ -359,29 +405,39 @@ Data integrity:
 - Historical reference preservation.
 - Basic search and pagination.
 Implemented
-Clients module:
-- Tenant-scoped client creation, listing, detail retrieval, updating, and logical archiving.
-- Support for individual and business clients.
-- Client contact validation, including email or phone requirements.
-- Address and notes fields.
-- Search and pagination.
-- Tenant isolation and automated repository, service, and API tests.
-Products and Services catalog:
-- Shared Product model differentiated by type (product or service).
-- Tenant-scoped product/service creation, listing, retrieval, updating, and logical archiving.
-- Product categories and hierarchical subcategories.
-- Optional category association.
-- Tenant-unique SKU when supplied.
-- Sale price and cost price using decimal monetary types.
-- Standardized units represented by an application-level enum for the MVP.
-- Search, filtering, pagination, and active/inactive filtering.
-- RBAC permissions for products and product categories.
-- Tenant isolation and automated repository, service, and API tests.
+    Clients module:
+        - Tenant-scoped client creation, listing, detail retrieval, updating, and logical archiving.
+        - Support for individual and business clients.
+        - Client contact validation, including email or phone requirements.
+        - Address and notes fields.
+        - Search and pagination.
+        - Tenant isolation and automated repository, service, and API tests.
+    Products and Services catalog:
+        - Shared Product model differentiated by type (product or service).
+        - Tenant-scoped product/service creation, listing, retrieval, updating, and logical archiving.
+        - Product categories and hierarchical subcategories.
+        - Optional category association.
+        - Tenant-unique SKU when supplied.
+        - Sale price and cost price using decimal monetary types.
+        - Standardized units represented by an application-level enum for the MVP.
+        - Search, filtering, pagination, and active/inactive filtering.
+        - RBAC permissions for products and product categories.
+        - Tenant isolation and automated repository, service, and API tests.
+    Menus module:
+        - Tenant-scoped menu creation, listing, retrieval, updating and archiving.
+        - Menu item management.
+        - Menu-specific permissions and authorization.
+        - Database persistence and migration support.
+        - Tenant-facing menu management interface.
+        - Automated backend tests for implemented menu workflows.
+    Tenant-facing interfaces:
+        - Client management interface.
+        - Product and category management interface.
+        - Menu management interface.
 Pending
-- Menu management and menu categories as distinct commercial concepts, if retained in the final product scope.
-- Menu composition and association with products/services.
-- Any additional catalog capabilities identified during business workflow validation.
-- Frontend interfaces for client and catalog management.
+- Complete validation of the relationship between menus, catalog products/services, and quotation workflows.
+- Additional menu composition or pricing rules identified during business validation.
+- Any additional catalog capabilities required by the initial catering business.
 Deliverables
 - Customers module.
 - Product and service catalog module.
@@ -455,17 +511,22 @@ Implemented
 - Preservation of quote item snapshots and product references when duplicating quotes.
 - Alembic migration 11f177f93ded adding optional product_id, unit, and the composite tenant/product foreign key to quote_items.
 - Automated repository, service, and API tests for the implemented quote workflows and product integration.
+- Tenant-facing quotation listing and management interface.
+- Quote detail view with item and financial information.
+- Draft quotation editing and duplication workflows.
+- Quote status management through the implemented status actions.
+- Optional event association and retrieval of quotes associated with an existing event.
+- Integration between quotation details and event details through the existing quote association.
 Pending
-- Complete quote lifecycle actions, including acceptance and rejection transitions and their authorization rules.
-- Define and implement quotation revision/version semantics.
-- Preserve an explicit immutable approved quotation version/snapshot.
-- Menu selection and menu pricing, if menus remain part of the product scope.
-- Event-related pricing and richer additional-charge rules.
-- Employee and service cost estimates.
-- Multiple commercial proposals, if required by validated business workflows.
-- Configurable payment conditions and installment generation.
+- Complete formal quotation approval and authorization rules.
+- Explicit immutable approved quotation version/snapshot.
+- Formal approved-quotation-to-event conversion workflow.
+- Idempotency protection for quotation conversion.
+- Complete quotation revision/version semantics.
+- Final menu selection and pricing integration.
+- Configurable payment conditions and their complete integration with the approved quotation.
 - Quotation PDF generation and tenant branding.
-- Tests for all remaining commercial lifecycle and financial rules.
+- Validation of the complete commercial workflow with the initial business.
 Deliverables
 - Pricing module.
 - Quotations module.
@@ -520,34 +581,38 @@ Operational management:
 - Assignment history.
 - Event staffing overview.
 - Operational notes where appropriate.
-Implemented
-
-Events module:
-- Tenant-scoped event creation, listing, retrieval and updating.
-- Required association with a client.
-- Event date/time validation and start-before-end rule.
-- Positive guest-count validation.
-- Event status management and controlled transitions.
-- Event cancellation workflow.
-- Independent event address, notes and country information.
-- Client/event tenant integrity through composite foreign-key constraints.
-- RBAC permissions and automated repository, service and API tests.
-
-Workforce module:
-- Workforce management for fixed employees and freelancers.
-- Employee information and relevant compensation configuration.
-- Event workforce assignments.
-- Assignment-related compensation information.
-- Historical compensation preservation according to the implemented model.
-- Tenant-scoped authorization and automated tests.
-
+Implemented:
+    Events module:
+        - Tenant-scoped event creation, listing, retrieval and updating.
+        - Required association with a client.
+        - Event date/time validation and start-before-end rule.
+        - Positive guest-count validation.
+        - Event status management and controlled transitions.
+        - Event cancellation workflow.
+        - Independent event address, notes and country information.
+        - Client/event tenant integrity through composite foreign-key constraints.
+        - RBAC permissions and automated repository, service and API tests.
+    Workforce module:
+        - Workforce management for fixed employees and freelancers.
+        - Employee information and relevant compensation configuration.
+        - Event workforce assignments.
+        - Assignment-related compensation information.
+        - Historical compensation preservation according to the implemented model.
+        - Tenant-scoped authorization and automated tests.
+    Tenant-facing interfaces:
+        - Event listing and event detail interfaces.
+        - Event lifecycle and status management.
+        - Event details with client and associated quotation information.
+        - Workforce assignment management.
+        - Financial summaries associated with events.
+        - Payment and expense information in the event detail workflow.
+        - Navigation from an associated accepted quotation to its quotation detail page.
 Pending
-- Event creation/conversion from an approved quotation.
+- Formal event creation/conversion from an approved quotation.
 - Idempotency protection for quotation-to-event conversion.
-- Preservation of the approved quotation snapshot in the resulting event.
-- Any additional event transition rules required by the final operational workflow.
-- Complete tenant-facing event and workforce interfaces.
-- Dedicated employee and freelancer access workflows.
+- Preservation of an explicitly approved quotation snapshot in the resulting event.
+- Final validation of event and workforce workflows with the initial catering business.
+- Dedicated employee and freelancer login and self-service workflows, if required by future scope.
 Deliverables
 - Events module completion.
 - Workforce module.
@@ -570,7 +635,7 @@ Implementation note: The standalone Events backend module is implemented, but th
 ## 11. M6 — Payments and Expenses
 Objective: Implement financial tracking and event cost management.
 
-Current status: Partially completed — Payments backend implemented; Expenses not started.
+Current status: Partially completed — payment, employee payment, and expense capabilities implemented; complete financial reconciliation remains pending.
 Scope
 Payments:
 - Payment installment tracking.
@@ -588,27 +653,42 @@ Initial payment statuses:
 - Overdue.
 - Cancelled.
 
-Implemented
+Implemented:
+    Payments:
+        - Payment installment persistence and management.
+        - Payment registration.
+        - Partial payment and outstanding balance tracking.
+        - Payment status handling.
+        - Tenant-scoped authorization.
+        - Tenant-facing payment management interface.
+        - Event-level payment information.
+    Employee Payments:
+        - Employee-related payment records.
+        - Financial integration with workforce-related operations.
+        - Tenant-scoped authorization and financial validation.
+    Expenses:
+        - Expense persistence and registration.
+        - Expense category management.
+        - Event association.
+        - Expense amount and date validation.
+        - Tenant-scoped authorization.
+        - Tenant-facing expense management interface.
+        - Event-level expense information.
+        - Automated backend tests for implemented expense workflows.
+    Financial Integration:
+        - Financial overview capabilities.
+        - Event financial summaries.
+        - Financial receivables and payment-related information.
+        - Financial audit records for supported operations.
+        - Financial adjustments with permission and audit requirements where implemented.
 
-Payments module:
-- Payment-related persistence and business logic.
-- Payment installment management.
-- Payment registration.
-- Payment amount and outstanding balance tracking.
-- Payment status handling.
-- Tenant-scoped authorization.
-- Automated backend tests for implemented payment functionality.
-
-Pending
-
-Payments:
-- Complete tenant-facing payment management interface.
-- Integration with the final quotation approval and event-conversion workflow.
-- Complete financial reconciliation across payment and expense records.
-- Additional financial validation required by the final MVP workflow.
-
-Expenses:
-Implementation status: Not started.
+Pending:
+- Complete reconciliation across payment installments, payment registrations, employee payments, and expenses.
+- Final validation of estimated versus actual workforce costs.
+- Prevention of duplicate workforce cost recognition across financial summaries.
+- Complete correction and reversal workflows for all relevant financial records.
+- Final validation of event operational closure versus financial settlement.
+- Additional financial reports and business validation.
 
 The Expenses module is the next backend implementation target.
 - Expense registration.
@@ -650,8 +730,16 @@ Dependencies: M5.
 
 ## 12. M7 — Dashboard and Financial Reporting
 Objective: Provide an overview of business operations and financial performance.
-Current status: Not started.
+Current status: Partially completed — financial overview and reporting capabilities implemented; complete operational and financial reporting scope remains pending.
+
 Scope
+Implemented:
+- Financial overview capabilities.
+- Event-level financial summary information.
+- Payment and receivable-related reporting capabilities.
+- Expense-related financial information.
+- Backend financial aggregation and reporting services.
+- Tenant-facing financial overview capabilities.
 Operational dashboard:
 - Upcoming events.
 - Events in preparation.
@@ -678,6 +766,12 @@ Reporting:
 - Payment summaries.
 - Expense summaries.
 - Basic operational reports.
+Pending:
+- Complete operational dashboard indicators.
+- Complete reporting filters and period-based summaries.
+- Additional financial metrics validated against source records.
+- Dashboard card showing quotations approaching expiration.
+- Final validation of report consistency and permission enforcement.
 Deliverables
 - Reporting module.
 - Dashboard API.
@@ -695,8 +789,14 @@ Dependencies: M6.
 
 ## 13. M8 — Localization and Document Generation
 Objective: Complete the multilingual experience and professional business documents.
-Current status: Not started.
+Current status: Partially completed — localization foundations implemented; complete translation coverage, document generation, and storage pending.
 Scope
+Implemented:
+- next-intl integration for Portuguese, Spanish, and English.
+- Locale-based application routing.
+- Initial translation infrastructure.
+- Initial currency and timezone formatting defaults.
+- Locale-aware event date display using the Europe/Madrid timezone where configured by the current application.
 Localization:
 - Portuguese interface.
 - Spanish interface.
@@ -722,6 +822,15 @@ Storage:
 - Secure document retrieval.
 - Tenant-specific file access.
 - Storage lifecycle handling.
+Pending:
+- Complete translation coverage across all released features.
+- Final tenant-specific language, currency, and timezone configuration.
+- Complete locale-aware formatting validation across the application.
+- Quotation PDF generation.
+- Tenant branding and logo integration in generated documents.
+- Persistent file storage and provider-independent storage architecture.
+- Secure file upload, retrieval, and tenant ownership validation.
+- Document and storage-specific automated tests.
 Deliverables
 - Complete initial localization.
 - Multilingual quotation documents.
@@ -777,16 +886,28 @@ Implemented
 - Application-level tenant isolation and RBAC enforcement.
 - Validation of relevant cross-tenant relationships using composite foreign keys.
 - Automated tests for critical quote calculations and catalog integration.
+- Argon2id password hashing.
+- JWT authentication and token-type validation.
+- Refresh-token hashing, rotation, revocation and reuse detection.
+- Separate tenant and platform authentication contexts.
+- Backend RBAC enforcement.
+- Application-level tenant isolation.
+- Financial audit capabilities for supported operations.
+- Automated backend regression tests across implemented modules.
+- Frontend linting, TypeScript validation, and production build validation.
 Pending
-- Formal security review of the complete application.
-- Production CORS, security headers, and rate-limiting configuration.
-- Secrets-management review for production.
-- Dependency vulnerability checks.
-- Frontend regression and end-to-end tests.
-- Financial reconciliation and performance testing after M6/M7.
-- Structured logging and monitoring.
+- Authentication rate limiting and brute-force protection.
+- Comprehensive CSRF, CORS, CSP, and security-header validation.
+- Centralized security-event auditing.
+- Production secrets management.
+- Automated dependency vulnerability scanning.
+- Comprehensive frontend and end-to-end test coverage.
+- Complete financial reconciliation tests.
+- Structured production logging and monitoring.
 - Backup, restoration, and recovery procedures.
-- Privacy/legal review and documented data-retention policies.
+- Incident response documentation.
+- Privacy and data-retention review.
+- Formal production security review.
 - Release checklist and security validation report.
 Deliverables
 - Security validation report.
@@ -809,6 +930,11 @@ Dependencies: M8, with security checks performed continuously throughout develop
 ## 15. M10 — Cloud Deployment and Initial Validation
 Objective: Deploy CaterFlow as a cloud-hosted SaaS and validate the MVP with an initial catering company.
 Current status: Not started.
+
+The application has been exercised in a local development environment, but production infrastructure, cloud deployment, and controlled business acceptance have not yet been completed.
+
+The initial business validation must be treated as a separate milestone from production deployment. The MVP should first undergo controlled workflow validation before being considered ready for general production use.
+
 Scope
 Cloud infrastructure:
 - Production backend deployment.
@@ -876,21 +1002,38 @@ flowchart TD
     J --> K[Payment Tracking]
     K --> L[Financial Overview]
 ```
-The current backend supports important parts of the early commercial workflow: tenant-scoped client registration, product/service catalog management, quote creation and management, and a standalone event module. The complete workflow above is not yet implemented end to end.
+The current implementation supports substantial parts of the commercial, operational, and financial workflow.
+
+Available capabilities include:
+- Tenant-scoped customer and catalog management.
+- Menu management.
+- Quotation creation, management, and status workflows.
+- Event management and workforce assignments.
+- Payment installment and registration management.
+- Employee-related payment records.
+- Expense registration and event association.
+- Financial summaries and reporting capabilities.
+
+The complete end-to-end workflow remains pending because formal quotation approval, approved-quotation-to-event conversion, complete financial reconciliation, and some configuration and document-generation requirements are not yet finished.
+
+The existence of individual modules does not by itself establish that the entire MVP workflow is complete.
 
 The MVP must allow a catering company to manage its basic commercial, operational, and financial workflows without relying exclusively on external spreadsheets or paper records.
 
 The MVP does not require a public marketplace, customer portal, integrated payment gateway, native mobile application, advanced inventory management, or AI functionality.
 Current MVP gaps
 - Complete tenant/company configuration.
-- Complete quotation approval and revision/versioning workflow.
-- Event creation from an approved quotation.
-- Workforce registration, assignments, and compensation.
-- Payment schedules, payment tracking, and expenses.
-- Operational and financial dashboards.
-- Localization, quotation documents, and production storage.
-- Production-readiness validation and deployment.
-- Initial real-business validation.
+- Formal quotation approval and immutable approved quotation snapshots.
+- Idempotent event creation from approved quotations.
+- Complete commercial-to-operational workflow validation.
+- Complete financial reconciliation across payments, employee payments, and expenses.
+- Remaining operational and financial dashboard indicators.
+- Complete translation coverage and tenant-specific localization settings.
+- Quotation PDF generation and tenant branding.
+- Persistent file storage and secure document retrieval.
+- Production security, monitoring, backup, and recovery validation.
+- Cloud deployment.
+- Controlled initial business acceptance and feedback.
 
 ## 17. Prioritization Strategy
 Features must be prioritized according to:
@@ -906,14 +1049,17 @@ A feature must not be prioritized only because it is visually attractive or easy
 
 Based on the current repository state, the recommended near-term sequence is:
 
-1. Implement the Expenses backend module, including event association, categories, financial validation and tenant isolation.
-2. Validate the integration between Workforce, Payments and Expenses, especially historical compensation and prevention of duplicate cost recognition.
-3. Complete the quotation approval and event-conversion workflows, preserving approved commercial snapshots.
-4. Implement the tenant-facing frontend for the completed backend modules.
-5. Implement operational and financial reporting using the validated source records.
-6. Complete tenant settings, localization, document generation and production requirements.
+1. Complete formal quotation approval and approved-quotation-to-event conversion, including snapshot preservation and idempotency.
+2. Validate the commercial-to-operational workflow using the existing tenant-facing interfaces.
+3. Validate financial reconciliation across payments, employee payments, expenses, and event financial summaries.
+4. Complete reporting requirements and remaining dashboard indicators.
+5. Complete tenant company settings and localization coverage.
+6. Implement quotation PDF generation and persistent file storage.
+7. Complete production security, monitoring, backup, recovery, and deployment requirements.
+8. Conduct controlled MVP validation with the initial catering business.
+9. Prioritize corrections based on actual business feedback.
 
-This sequence may be adjusted when implementation reveals concrete dependencies. Any change must be reflected in this roadmap.
+This sequence should be adjusted only when validation reveals concrete dependencies or risks. The roadmap must continue to distinguish implemented modules from completed end-to-end business workflows.
 
 
 ## 18. Milestone Management
@@ -940,7 +1086,12 @@ A feature or milestone is considered complete only after all applicable stages h
 5. Code-quality checks.
 6. Manual/API verification where applicable.
 7. Commit.
+
 A passing test suite is necessary but does not, by itself, prove that unimplemented scope or production acceptance criteria are complete.
+
+For business workflows, completion also requires validation of the complete flow across the relevant modules, not only isolated endpoint or interface tests.
+
+For production-related milestones, local development success must not be treated as proof of deployment readiness, security readiness, or operational acceptance.
 
 ### 18.2 Documentation maintenance
 After completing a meaningful module or integration:
@@ -969,29 +1120,38 @@ The following capabilities are outside the initial MVP and may be evaluated late
 Future features must follow the same modular architecture and tenant-isolation requirements.
 
 ## 20. Open Decisions
-Decision	Status
-Cloud hosting provider	To be selected
-Production database provider	To be selected
-Object storage provider	To be selected
-Email provider	To be selected
-PDF generation technology	To be selected
-CI/CD provider	To be selected
-Monitoring provider	To be selected
-Initial production domain	To be defined
-Initial pilot onboarding process	To be defined
-MVP release date	To be defined
-Final tenant configuration fields and defaults	To be validated against business workflows
-Final quote approval and revision rules	To be defined and implemented
-Workforce compensation rules	To be validated before implementation
+| Decision | Status |
+| --- | --- |
+| Cloud hosting provider | To be selected |
+| Production database provider | To be selected |
+| Object storage provider | Not selected |
+| Email provider | To be selected |
+| PDF generation technology | To be selected |
+| CI/CD provider | To be selected |
+| Monitoring provider | To be selected |
+| Production secrets manager | Not selected |
+| Initial production domain | To be defined |
+| Initial pilot onboarding process | To be defined |
+| MVP release date | To be defined |
+| Final tenant configuration fields and defaults | To be validated |
+| Formal quotation approval and revision rules | To be finalized and implemented |
+| Quotation-to-event conversion behavior | To be implemented and validated |
+| Financial reconciliation rules | To be validated |
+| Workforce cost recognition rules | To be validated |
+| Dashboard metrics and expiration indicators | To be finalized |
 
 ## 21. Final Principles
 CaterFlow must be developed incrementally, validating each milestone before moving to the next.
 
 The priority is not to build every possible feature as quickly as possible, but to deliver a secure, reliable, and useful product that solves real catering business problems.
 
-The current implementation includes a functional backend foundation and completed backend modules for core commercial, operational and payment workflows.
+The current implementation includes a functional backend foundation and tenant-facing interfaces for the core commercial, operational, and financial modules.
 
-The next major objective is to implement Expenses, validate financial integration and complete the remaining quotation-to-event workflow.
+The next major objective is to complete the remaining cross-module business workflows, validate financial consistency, and prepare the platform for controlled MVP acceptance.
+
+The initial production release must focus on a reliable commercial-to-operational-to-financial workflow, supported by appropriate security and operational controls.
+
+The platform must continue to evolve incrementally, with implementation status and acceptance criteria accurately reflected in this roadmap.
 
 Tenant-facing frontend development should proceed alongside backend work whenever the relevant module contracts and API behavior are stable.
 

@@ -2,9 +2,9 @@
 
 **Project:** CaterFlow  
 **Document:** Security Architecture  
-**Version:** 0.1  
-**Status:** Initial specification  
-**Last updated:** November 2026
+**Version:** 0.2  
+**Status:** Implementation-aligned security specification  
+**Last updated:** December 4, 2026
 
 ---
 
@@ -34,6 +34,30 @@ This document complements:
 - `DATABASE.md`
 - `STORAGE.md`
 - `ARCHITECTURE.md`
+
+### Current Security Baseline
+
+The current implementation includes:
+
+- Argon2id password hashing.
+- Signed JWT access tokens with expiration and token-type validation.
+- Short-lived tenant-selection tokens.
+- Refresh-token hashing, rotation, revocation, and reuse detection.
+- HttpOnly authentication cookies managed by Next.js server-side code.
+- Backend permission checks through RBAC.
+- Tenant-scoped database sessions and resource ownership validation.
+- Separate tenant and platform authentication contexts.
+- Financial audit records for supported financial operations.
+
+The following areas remain incomplete or require production validation:
+
+- Authentication rate limiting and brute-force protection.
+- Centralized security event auditing.
+- Comprehensive CSRF, CORS, CSP, and security-header policies.
+- Production secrets management and infrastructure hardening.
+- File upload and download security.
+- Automated dependency vulnerability scanning.
+- Security monitoring, incident response, and recovery procedures.
 
 ## 2. Security Principles
 
@@ -69,7 +93,9 @@ When authorization, tenant resolution, or security validation fails, access must
 
 ### 2.7 Auditability
 
-Critical operations must produce audit records that allow administrators to investigate relevant activities.
+Critical operations should produce audit records that allow administrators to investigate relevant activities.
+
+The current implementation includes financial audit capabilities for supported operations. A centralized security audit trail covering authentication, authorization, administrative actions, and other security events remains pending.
 
 ### 2.8 Data Minimization
 
@@ -117,7 +143,11 @@ flowchart TD
     K --> I
 ```
 
-Each layer must enforce its own responsibilities.
+The diagram represents the target security architecture, not a fully implemented set of controls.
+
+Currently implemented controls are concentrated in authentication, authorization, tenant context validation, application-level tenant isolation, and selected financial audit operations.
+
+HTTPS enforcement, security headers, centralized monitoring, and secure file storage must be configured and validated as part of production readiness.
 
 The frontend must not be trusted to enforce permissions or tenant isolation. The backend remains responsible for all security-sensitive decisions.
 
@@ -125,25 +155,41 @@ The frontend must not be trusted to enforce permissions or tenant isolation. The
 
 Authentication requirements are defined in `AUTHENTICATION.md`.
 
-The following security principles apply:
+The current implementation provides:
 
-- Passwords must never be stored in plaintext.
-- Password hashing must use Argon2id or another explicitly approved secure password-hashing algorithm.
-- Access tokens must have a limited lifetime.
-- Refresh tokens must be securely stored, rotated, and revocable.
-- Refresh token reuse must be detected where supported by the authentication design.
-- Password recovery must use secure, time-limited tokens.
-- Authentication endpoints must have rate limiting.
-- Logout must invalidate the relevant session or refresh token.
-- Sensitive authentication events must be audited.
+- Password hashing using Argon2id through `pwdlib`.
+- Signed JWT access tokens with expiration.
+- Explicit access-token type validation.
+- Short-lived tenant-selection tokens with a separate token type.
+- Securely generated refresh tokens.
+- SHA-256 hashes of refresh tokens stored in the database.
+- Refresh-token rotation and session-family revocation.
+- Detection of refresh-token reuse, with revocation of the affected token family.
+- Session validation against active database records.
+- Logout that revokes the relevant refresh-token family.
+- Separate tenant and platform authentication contexts.
 
-JWT validation must include:
+The following controls remain pending or require further validation:
+
+- Authentication endpoint rate limiting.
+- Brute-force protection and suspicious-login detection.
+- Password recovery through secure, time-limited tokens.
+- Email verification.
+- Multi-factor authentication.
+- Centralized security-event auditing.
+
+JWT validation currently includes:
 
 - Signature verification.
 - Expiration validation.
-- Issuer and audience validation where configured.
 - Expected signing algorithm validation.
+- Required claim validation.
 - Token type validation.
+- Session validation through the associated refresh-token family.
+
+The current access-token claims include `sub`, `type`, `iat`, and `exp`, with `tenant_id` and `sid` when applicable.
+
+Issuer and audience validation are not currently configured. Claims such as `iss` and `aud` must not be assumed to be enforced.
 
 The frontend must not be treated as a trusted environment for authorization decisions.
 
@@ -158,7 +204,8 @@ Permissions must be checked on the backend for every protected operation.
 Security requirements:
 
 - Users must belong to an authorized tenant context.
-- Tenant membership must be active.
+- The user must have a valid membership in the selected tenant.
+- The user and tenant must be active.
 - The requested operation must be allowed by the user's permissions.
 - Resource ownership must be verified before returning or modifying data.
 - Administrative operations must require explicit permissions.
@@ -174,35 +221,43 @@ The application must prevent:
 
 Knowing a resource UUID must never be sufficient to access it.
 
+The current implementation resolves effective permissions from the user's tenant membership and assigned roles.
+
+Platform administrator access is validated through a separate platform context. Platform administrator privileges do not automatically grant access to tenant application data.
+
+The Owner and Assistant roles have protected behavior in the role-management model. Their protection must not be interpreted as a replacement for backend permission checks.
+
 ## 7. Multi-Tenant Security
 
 Tenant isolation is one of the highest-priority security requirements.
 
-All tenant-owned data must be accessed through a validated tenant context.
+The current implementation enforces application-level tenant isolation through:
 
-The backend must:
+- Tenant context validation during authentication.
+- Active user and tenant checks.
+- Membership validation.
+- Tenant-scoped database sessions.
+- ORM-level tenant filtering.
+- Resource ownership validation.
+- Backend permission checks.
+- Tenant-aware database constraints where explicitly defined.
 
-1. Authenticate the user.
-2. Resolve the requested tenant context.
-3. Verify active tenant membership.
-4. Verify the required permission.
-5. Scope database operations to the authorized tenant.
-6. Validate relationships between tenant-owned records.
+PostgreSQL Row-Level Security (RLS) is not currently implemented.
 
 Additional requirements:
 
 - Tenant identifiers supplied by the frontend must never be trusted without validation.
 - Database queries must explicitly enforce tenant scope.
-- Foreign-key relationships must not allow cross-tenant references.
-- Background jobs must preserve the original tenant context.
-- File access must enforce tenant ownership.
+- Foreign-key relationships must not allow cross-tenant references where tenant ownership constraints are defined.
+- Background-job tenant context preservation remains a requirement for future background processing.
+- File access must enforce tenant ownership when storage functionality is introduced.
 - Cache keys must include tenant context whenever cached data is tenant-specific.
 - Reports and exports must be tenant-scoped.
-- Audit records must preserve tenant identification.
+- Audit records must preserve tenant identification where applicable.
 
-PostgreSQL Row-Level Security (RLS) may be introduced as an additional database protection layer.
+PostgreSQL Row-Level Security (RLS) may be introduced as an additional database protection layer. The current isolation strategy relies on application-level enforcement.
 
-Its adoption remains an architectural decision to be documented separately.
+RLS adoption remains an architectural decision to be evaluated separately.
 
 See `MULTI_TENANCY.md` and `DATABASE.md`.
 
@@ -214,7 +269,7 @@ The REST API must follow secure implementation practices.
 
 All production communication must use HTTPS.
 
-HTTP requests must be redirected to HTTPS or rejected, depending on the deployment configuration.
+The current local development configuration does not establish production HTTPS enforcement. TLS termination, HTTP redirection or rejection, and secure proxy configuration must be implemented and validated in the deployment environment.
 
 ### 8.2 Request Validation
 
@@ -231,6 +286,8 @@ Every endpoint must validate:
 - Resource relationships.
 
 Pydantic schemas must be used for request validation.
+
+The backend uses Pydantic schemas and application-level validation for API requests. Validation coverage must continue to be reviewed as new endpoints and business workflows are introduced.
 
 ### 8.3 Mass Assignment Protection
 
@@ -266,6 +323,10 @@ The API must enforce:
 
 Clients must not be able to request unlimited database results.
 
+Maximum page sizes, request body limits, upload limits, and rate limits must be verified endpoint by endpoint.
+
+These protections must not be assumed to be globally enforced until their implementation and configuration are confirmed.
+
 ### 8.5 Error Handling
 
 API errors must not expose:
@@ -280,6 +341,8 @@ API errors must not expose:
 Expected application errors should return consistent responses.
 
 Unexpected exceptions must be logged internally without exposing sensitive implementation details to clients.
+
+The API includes structured application-level error handling, but production-wide protection against unexpected exception details must be validated before release.
 
 ### 8.6 API Versioning
 
@@ -372,7 +435,11 @@ Rate limits should be configurable and may differ between authentication endpoin
 
 ## 10. File and Storage Security
 
-File storage requirements are defined in `STORAGE.md`.
+File storage is not currently implemented.
+
+The requirements in this section define the security baseline that must be followed when upload, retrieval, and document-generation capabilities are introduced.
+
+Expense records are supported by the application, but receipt-file attachments and persistent file storage are not currently available.
 
 Additional security requirements include:
 
@@ -417,7 +484,11 @@ Requirements:
 - Document secret rotation procedures.
 - Use strong cryptographically generated keys.
 
-A `.env.example` file may document variable names and safe example values, but must never contain real credentials.
+The current application uses environment-based configuration for sensitive settings, including the JWT signing key and database connection configuration.
+
+A dedicated production secrets manager, automated secret rotation, and documented production credential-management procedures have not yet been established.
+
+The presence of `.env.example` files does not mean production secrets management is complete.
 
 ## 12. Data Protection and Privacy
 
@@ -429,7 +500,11 @@ CaterFlow may process personal information related to:
 - Event contacts.
 - Users of the platform.
 
-The application must follow data protection principles relevant to GDPR.
+The current implementation provides tenant separation and selected financial audit capabilities. It does not yet provide a complete GDPR operational framework.
+
+Data retention schedules, data-subject request workflows, formal deletion and anonymization procedures, privacy notices, and contractual documentation require further definition and implementation.
+
+Technical security controls alone do not establish GDPR compliance.
 
 ### 12.1 Data Minimization
 
@@ -502,9 +577,19 @@ Backup and recovery procedures must be documented and tested.
 
 See `DATABASE.md` and `MULTI_TENANCY.md`.
 
+The current application uses PostgreSQL and application-level tenant-scoped database sessions.
+
+Production database network restrictions, dedicated least-privilege credentials, encrypted backups, access monitoring, and tested recovery procedures must be validated as part of deployment preparation.
+
+PostgreSQL RLS is not currently enabled.
+
 ## 14. Logging, Auditing, and Monitoring
 
-Security-relevant events must be recorded.
+Security-relevant events should be recorded through a centralized and tenant-aware audit and monitoring strategy.
+
+The current implementation includes financial audit records for supported financial operations and controlled financial adjustments.
+
+A centralized security audit trail for authentication attempts, session events, permission changes, tenant administration, and other security-sensitive actions remains incomplete.
 
 Examples include:
 
@@ -519,6 +604,8 @@ Examples include:
 - Event cancellation.
 - File access and deletion where appropriate.
 - Administrative actions.
+
+Production monitoring, alerting, centralized log aggregation, and security-event detection have not yet been established as complete operational capabilities.
 
 ### 14.1 Sensitive Information in Logs
 
@@ -578,7 +665,7 @@ Requirements:
 - Avoid installing packages from untrusted sources.
 - Keep production dependencies separate from development-only dependencies where possible.
 
-Automated dependency vulnerability scanning should be incorporated into CI/CD.
+Dependency management and lockfiles are part of the development workflow. Automated vulnerability scanning and security checks integrated into CI/CD remain pending.
 
 ## 16. Secure Development Practices
 
@@ -600,6 +687,10 @@ Security-sensitive changes should receive additional review.
 
 Examples include authentication, permissions, tenant context, financial operations, storage access, and administrative functionality.
 
+The current development workflow includes automated backend tests and frontend validation checks.
+
+A formal security review process, mandatory security-focused code review, and automated security scanning pipeline have not yet been established.
+
 ## 17. Security Testing
 
 The test strategy must include security-specific scenarios.
@@ -610,7 +701,6 @@ The test strategy must include security-specific scenarios.
 - Expired tokens are rejected.
 - Revoked sessions cannot be reused.
 - Refresh token rotation works as expected.
-- Authentication rate limits are enforced.
 
 ### 17.2 Authorization Tests
 
@@ -638,15 +728,23 @@ The test strategy must include security-specific scenarios.
 
 ### 17.5 Storage Tests
 
+Storage-specific tests are pending because the storage module has not yet been implemented.
+
+The following scenarios must be covered when the feature is introduced:
+
 - Unauthorized file access is rejected.
 - Invalid file types are rejected.
 - Oversized files are rejected.
 - File names cannot manipulate storage paths.
 - Tenant ownership is validated before download or deletion.
 
-Security testing must be integrated into the normal testing strategy.
+The latest reported backend test suite contains 666 passing tests as of December 3, 2026. This is the overall backend test count, not a dedicated security-test count.
 
-See `TESTING.md`.
+Security coverage must continue to be expanded as new controls are implemented.
+
+### 17.6 Future Tests
+
+- Authentication rate limits are enforced.
 
 ## 18. Incident Response
 
@@ -672,9 +770,11 @@ An incident response process must define:
 8. Required legal and regulatory notifications.
 9. Post-incident review and corrective actions.
 
-Incident handling must be documented in an operational runbook before production launch.
-
 Where personal data breaches occur, notification obligations and applicable deadlines must be assessed with qualified legal or privacy professionals.
+
+A formal incident response runbook has not yet been established.
+
+Incident detection, escalation responsibilities, evidence preservation, stakeholder communication, and breach-notification procedures must be documented before production launch.
 
 ## 19. Backup and Recovery Security
 
@@ -692,11 +792,15 @@ Requirements:
 - Protect backup credentials.
 - Document recovery objectives.
 
-Recovery Point Objective (RPO) and Recovery Time Objective (RTO) must be defined before production launch.
+Production backup configuration, encryption, retention policies, and restoration tests have not yet been validated.
 
-## 20. Production Security Checklist
+RPO and RTO targets remain undefined and must be established before production launch.
 
-The following checklist must be completed before the first production release.
+## 20. Production Security Readiness Checklist
+
+The checklist below describes production requirements. Items must only be marked as completed after implementation and environment-specific validation.
+
+Passing automated tests or running the application locally does not establish production readiness.
 
 - [ ] HTTPS enabled.
 - [ ] Production secrets configured securely.
@@ -741,18 +845,19 @@ These improvements must be prioritized according to risk, cost, and operational 
 The following decisions remain open:
 
 | Decision | Status |
-|---|---|
-| PostgreSQL Row-Level Security adoption | To be evaluated |
-| Production secrets manager | To be selected |
-| Rate limiting implementation | To be selected |
-| Security headers and CSP policy | To be defined |
-| CSRF protection strategy | Depends on authentication implementation |
-| Malware scanning provider | To be evaluated |
-| Centralized monitoring provider | To be selected |
-| Backup frequency and retention | To be defined |
-| RPO and RTO targets | To be defined |
-| Security incident notification process | To be documented |
-| External penetration testing | To be evaluated |
+| --- | --- |
+| PostgreSQL Row-Level Security adoption | Not implemented; to be evaluated |
+| Production secrets manager | Not selected |
+| Rate limiting implementation | Not implemented |
+| Security headers and CSP policy | Not defined |
+| CSRF protection strategy | Partial protections; full strategy pending |
+| Malware scanning provider | Not selected |
+| Centralized monitoring provider | Not selected |
+| Backup frequency and retention | Not defined |
+| RPO and RTO targets | Not defined |
+| Security incident notification process | Not documented |
+| External penetration testing | Not performed / to be evaluated |
+| GDPR operational processes | To be defined |
 
 ## 23. Final Principles
 
@@ -763,5 +868,11 @@ The application must never rely exclusively on frontend validation, UUIDs, JWT a
 Authentication, authorization, tenant isolation, database integrity, storage access, infrastructure configuration, and auditability must work together.
 
 Any new feature that introduces access to sensitive information must be reviewed against this security architecture before implementation.
+
+The current security baseline provides foundational authentication, authorization, and tenant-isolation controls.
+
+However, production security readiness requires additional work across infrastructure, API protection, monitoring, data protection, storage, backup and recovery, and operational incident response.
+
+Security requirements must be reviewed continuously, and implementation status must be documented accurately as the platform evolves.
 
 **End of document.**

@@ -1,8 +1,8 @@
 Database Architecture
 Project: CaterFlow
-Document version: 0.2
+Document version: 0.3
 Status: Implementation-aligned specification
-Last updated: November 27, 2026
+Last updated: December 4, 2026
 
 ### 1. Purpose
 This document defines the database architecture and data modeling principles for CaterFlow.
@@ -23,7 +23,9 @@ The database must support the operational and financial requirements of a multi-
 
 The model prioritizes consistency, maintainability, traceability, tenant isolation, and the ability to evolve as new business requirements emerge.
 
-Implementation note: The current backend has implemented identity and access foundations, clients, events, products, product categories, quotes, quote items, and the optional relationship between quote items and catalog products. Workforce, payments, expenses, tenant settings, and audit persistence remain planned work and must not be treated as existing database tables until implemented and migrated.
+Implementation note: The current backend includes identity and access foundations, clients, events, products, product categories, menus, quotes and quote items, workforce management, payment schedules and installments, payment records and refunds, expenses and expense payments, employee compensation payments, event financial adjustments and allocations, and financial and security audit records.
+
+These modules have corresponding SQLAlchemy models and database migrations. Their implementation status does not imply that every planned business workflow is complete. Formal quotation approval and conversion, full financial reconciliation, tenant settings, document storage, and production backup and recovery remain incomplete or deferred.
 
 ## 2. Database Technology
 CaterFlow uses PostgreSQL as its primary relational database.
@@ -124,26 +126,41 @@ Every tenant-scoped entity must contain a non-null tenant_id. The backend assign
 
 ### 6.1 Tenant Ownership
 The current ownership model is:
-Entity	Ownership	Implementation status
-users	Platform-level	Implemented
-tenants	Platform-level	Implemented
-memberships	Tenant-scoped	Implemented
-roles	Tenant-scoped	Implemented
-permissions	Platform-level definitions	Implemented
-role_permissions	Tenant-scoped assignment	Implemented
-membership_roles	Tenant-scoped assignment	Implemented
-refresh_tokens	User-associated platform record	Implemented
-clients	Tenant-scoped	Implemented
-events	Tenant-scoped	Implemented
-product_categories	Tenant-scoped	Implemented
-products	Tenant-scoped	Implemented
-quotes	Tenant-scoped	Implemented
-quote_items	Tenant-scoped	Implemented
-Employees and assignments	Tenant-scoped	Planned
-Payment schedules, installments, and payments	Tenant-scoped	Planned
-Expenses	Tenant-scoped	Planned
-Tenant settings	Tenant-associated	Planned
-Business audit records	Tenant-scoped	Planned
+| Entity | Ownership | Implementation status |
+|---|---|---|
+| users | Platform-level | Implemented |
+| tenants | Platform-level | Implemented |
+| memberships | Tenant-scoped | Implemented |
+| roles | Tenant-scoped | Implemented |
+| permissions | Platform-level definitions | Implemented |
+| role_permissions | Tenant-scoped assignment | Implemented |
+| membership_roles | Tenant-scoped assignment | Implemented |
+| platform_admins | Platform-level | Implemented |
+| refresh_tokens | User-associated, optionally tenant-associated | Implemented |
+| tenant_selection_tokens | User-associated | Implemented |
+| user_action_tokens | User-associated | Implemented |
+| clients | Tenant-scoped | Implemented |
+| events | Tenant-scoped | Implemented |
+| product_categories | Tenant-scoped | Implemented |
+| products | Tenant-scoped | Implemented |
+| menus | Tenant-scoped | Implemented |
+| menu_items | Tenant-scoped | Implemented |
+| quotes | Tenant-scoped | Implemented |
+| quote_items | Tenant-scoped | Implemented |
+| employees | Tenant-scoped | Implemented |
+| event_staff_assignments | Tenant-scoped | Implemented |
+| employee_compensation_payments | Tenant-scoped | Implemented |
+| payment_schedules | Tenant-scoped | Implemented |
+| payment_installments | Tenant-scoped | Implemented |
+| payments | Tenant-scoped | Implemented |
+| payment_refunds | Tenant-scoped | Implemented |
+| expenses | Tenant-scoped | Implemented |
+| expense_payments | Tenant-scoped | Implemented |
+| event_financial_adjustments | Tenant-scoped | Implemented |
+| event_financial_adjustment_allocations | Tenant-scoped | Implemented |
+| financial_audit_logs | Tenant-scoped | Implemented |
+| security_audit_logs | Tenant-scoped | Implemented |
+| tenant_settings | Tenant-associated | Planned |
 
 
 The exact table names above reflect the current SQLAlchemy models. The planned entities may be refined during implementation.
@@ -248,31 +265,50 @@ Archived clients remain available for historical consultation but cannot be sele
 The current implementation uses a single address representation and does not yet provide a separate normalized table for multiple contacts or multiple addresses.
 
 ### 7.3 Employees and Workforce
-Status: Planned — not yet implemented
 
-The intended domain may include:
+Current tables:
 - employees
-- employee_assignments
-- employee_time_entries
-- Compensation data or compensation snapshots, according to the final model.
-Employees may be permanent staff or freelancers.
+- event_staff_assignments
+- employee_compensation_payments
 
-An assignment is expected to connect an employee to an event and preserve:
-- Event reference.
-- Employee reference.
-- Assigned role or function.
-- Planned hours.
-- Actual hours, when available.
-- Compensation method.
-- Agreed compensation amount.
+Status: Implemented
+
+Employees represent permanent staff members or freelancers managed by a tenant.
+
+The Employee model supports:
+- Tenant ownership.
+- Name and contact information.
+- Employment type: employee or freelancer.
+- Position.
+- Optional default compensation type and rate.
+- Notes.
+- Logical archiving through archived_at.
+
+EventStaffAssignment connects an employee to an event and stores:
+- Event and employee references.
+- Assigned position or function.
 - Assignment status.
+- Planned and actual hours.
+- Compensation type: hourly or fixed.
+- Compensation rate.
+- Planned and actual compensation.
+- Notes.
+
+The database enforces tenant-aware relationships between employees, assignments, and events. A tenant cannot associate an employee with an event belonging to another tenant through these relationships.
+
+An employee cannot have duplicate assignments to the same event within the same tenant.
 
 #### 7.3.1 Compensation Snapshots
-The agreed compensation should be stored as a snapshot in the relevant event assignment or compensation record.
 
-Changing an employee's current compensation rate must not modify historical assignments or previously calculated event costs.
+Compensation values are stored on the event assignment rather than being recalculated from the employee's current default rate whenever historical data is viewed.
 
-The exact representation of planned, calculated, and actual staff costs remains to be designed before financial reporting is implemented.
+Changing an employee's default compensation must not silently overwrite existing assignment values.
+
+EmployeeCompensationPayment records payments associated with an event staff assignment, including amount, payment date, payment method, notes, and the user who recorded the payment.
+
+The current model supports recording compensation payments but does not represent a complete payroll, tax, or statutory employment system.
+
+Advanced time tracking, employee self-service, and payroll integrations remain future capabilities.
 
 ### 7.4 Catalog: Products, Services, and Categories
 Current tables:
@@ -334,9 +370,29 @@ The current values are:
 The allowed unit values are also validated by a database check constraint on products.
 
 #### 7.4.3 Menus and Recipe Data
-Dedicated menus, menu_items, recipe, and ingredient tables have not yet been implemented.
 
-They remain future modeling work. The current product catalog must not be described as a complete menu or inventory system.
+Dedicated menu management is implemented through:
+- menus
+- menu_items
+
+A Menu stores:
+- Tenant ownership.
+- Name and optional description.
+- Price per person.
+- Active/inactive state.
+
+MenuItem connects a menu to a product or service in the tenant catalog and stores:
+- Menu and product references.
+- Quantity per person.
+- Display position.
+
+The database enforces tenant-aware relationships between menus, menu items, and products. A product cannot be linked to a menu belonging to another tenant.
+
+Menu names are unique within each tenant. A product can appear only once in the same menu.
+
+Menus are commercial compositions based on catalog products and services. They are not a recipe, ingredient, inventory, or stock management system.
+
+Ingredient quantities, recipe costing, stock movements, and inventory control remain outside the current MVP.
 
 #### 7.5 Quotes
 Current tables:
@@ -400,6 +456,10 @@ Quote duplication creates a new independent quote record and new quote item reco
 
 The current implementation does not provide immutable quotation version tables or a separate approval snapshot table. Formal approval evidence, immutable versions and conversion from an approved quotation into an event remain future capabilities.
 
+Quote duplication creates a new independent quote record and new quote item records. The duplicated items preserve their original commercial snapshots and optional catalog references.
+
+The current design does not implement immutable quotation version tables or a separate approval snapshot table. Formal approval evidence, immutable versions, and conversion from an approved quotation into an event remain future capabilities.
+
 ### 7.6 Events
 Table: events
 Status: Implemented as an independent event-management module
@@ -423,72 +483,168 @@ Current event statuses are:
 - cancelled
 The service validates event status transitions and cancellation rules.
 
-Current quote relationship: quotes.event_id is optional and can associate a quote with an existing event from the same tenant. The current Event model does not yet implement the planned originating-quote/approved-version conversion relationship. Creating events from formally approved quotations remains future work.
+The current quote relationship is optional: quotes.event_id can associate a quote with an existing event from the same tenant.
 
-Workforce assignments, event expenses, payments, and event financial closure are also not yet implemented.
-7.7 Payment Management
-Status: Planned — not yet implemented
+This association does not represent a formal quote-to-event conversion workflow. The Event model does not yet preserve an explicit originating approved quote version.
 
-The intended domain may include:
+Events are also related to workforce assignments, payment schedules, financial adjustments, and expenses.
+
+Operational event completion remains separate from financial settlement. An event can reach its operational completion state while financial obligations, payments, refunds, or expenses still require management.
+
+Formal conversion from an approved quotation and complete financial closure remain future capabilities.
+
+### 7.7 Payment Management
+
+Current tables:
 - payment_schedules
 - payment_installments
 - payments
-The model must distinguish:
-1. The amount a customer is expected to pay.
-2. The scheduled payment obligations.
-3. The amounts actually received.
-These are different financial concepts and must not be combined into a single field.
-7.7.1 Payment Schedule
-A payment schedule is expected to preserve the payment conditions associated with the commercial agreement, including the agreed amount, currency, installment rules, and creation timestamp.
+- payment_refunds
 
-Whether the schedule is generated at quote approval or event conversion remains an open business decision.
-7.7.2 Payment Installments
-Each installment is expected to represent an amount due on a specific date. Percentage and fixed-amount schedules must reconcile with the agreed total using explicit rounding rules.
-7.7.3 Payments Received
-Payment records are expected to represent actual receipts, support partial payments, and remain traceable. Corrections should use controlled reversals or adjustments rather than silently deleting records.
-7.8 Expenses
-Status: Planned — not yet implemented
+Status: Implemented
 
-The intended expenses entity will represent actual costs associated with an event or another permitted tenant business activity.
+Payment management records financial obligations associated with quotes and events.
 
-The initial expense categories are expected to include:
-- Food and ingredients.
-- Beverages.
-- Staff.
-- Transportation.
-- Other.
-The initial scope records expenses by amount and category. It does not require individual ingredient costing, stock quantities, inventory movements, or a full purchasing module.
-7.8.1 Staff Cost Treatment
-Staff compensation calculated through future employee assignments must not be counted again as a manually entered staff expense.
+A PaymentSchedule stores:
+- Tenant ownership.
+- Event and quote references.
+- Total amount.
+- Currency code.
+- Payment terms snapshot.
+- Schedule status.
 
-The authoritative treatment of planned, calculated, and actual staff costs must be defined before financial reporting is implemented.
-7.9 Company Settings
-Status: Planned — not yet implemented
+The current model permits one payment schedule per event and one per quote within a tenant.
 
-A future tenant settings model may support:
-- Company name and contact details.
-- Logo reference.
-- Address and tax identification details.
-- Default language.
-- Timezone.
+PaymentInstallment represents an individual payment obligation and stores:
+- Installment number.
+- Installment type: percentage or fixed.
+- Optional percentage.
+- Amount.
+- Due date.
+- Status.
+
+Installment statuses include:
+- pending
+- partially_paid
+- paid
+- cancelled
+
+Payment records actual amounts received against an installment. Each record includes:
+- Amount received.
+- Receipt timestamp.
+- Payment method.
+- Optional external reference and notes.
+- User who recorded the payment.
+
+Supported payment methods include cash, card, bank transfer, and other.
+
+PaymentRefund records refunds associated with payments. Refund records include amount, method, status, reason, references, and processing information.
+
+Refund statuses include pending, completed, and cancelled. Completed refunds require a processing timestamp and the user responsible for processing.
+
+The database enforces positive monetary amounts and tenant-aware relationships between schedules, installments, payments, and refunds.
+
+The current implementation supports manual payment recording and refund management. It does not provide integrated payment gateway processing, automated bank reconciliation, or accounting-system integration.
+
+Full financial reconciliation and automated collection workflows remain future work.
+
+### 7.8 Expense Management
+
+Current tables:
+- expenses
+- expense_payments
+
+Status: Implemented
+
+Expenses represent operational costs recorded by a tenant. An expense may optionally be associated with an event.
+
+The Expense model stores:
+- Tenant ownership.
+- Optional event reference.
+- Category.
+- Description.
+- Amount.
+- Incurred date.
+- Optional due date.
+- Supplier name.
+- Invoice reference.
+- Notes.
+- User who recorded the expense.
+
+Current expense categories include:
+- food
+- beverages
+- transport
+- fuel
+- equipment_rental
+- decoration
+- parking
+- disposables
+- external_services
+- other
+
+ExpensePayment records payments made against an expense, including:
+- Amount paid.
+- Payment timestamp.
+- Payment method.
+- Optional external reference and notes.
+- User who recorded the payment.
+
+The database enforces positive amounts, valid payment methods, and tenant-aware relationships between expenses and expense payments.
+
+Expense records and their payments can contribute to event financial summaries and expense reporting.
+
+Receipt attachments, document storage, supplier management, and advanced expense approval workflows remain future capabilities.
+
+### 7.9 Tenant Settings
+
+Status: Planned — no dedicated tenant settings table implemented.
+
+Future tenant configuration may include:
+- Company name and legal information.
+- Logo and branding.
+- Contact information and business address.
 - Default currency.
-- Document branding preferences.
-- Payment conditions and other operational defaults.
-Important business settings should use validated structured fields rather than an unrestricted JSON object whenever practical.
-7.10 Audit Data
-Status: Planned — not yet implemented as a dedicated audit persistence module
+- Timezone.
+- Quote and document preferences.
+- Locale and regional formatting preferences.
 
-A future audit_logs table may record important operations, including:
-- Tenant.
-- Actor user, when applicable.
-- Action.
-- Resource type and identifier.
-- Timestamp.
-- Relevant non-sensitive contextual metadata.
+These settings should use validated structured fields rather than an unrestricted JSON object whenever practical.
+
+The current application uses initial product defaults, including EUR and Europe/Madrid. These defaults must not be interpreted as a complete tenant-specific configuration system.
+
+### 7.10 Audit Data
+
+Current tables:
+- financial_audit_logs
+- security_audit_logs
+
+Status: Partially implemented
+
+FinancialAuditLog records controlled financial changes associated with events and supported financial entities.
+
+Current fields include:
+- Tenant and optional event references.
+- Entity type and entity identifier.
+- Field name.
+- Previous and new values.
+- Mandatory reason.
+- User who recorded the change.
+
+The current financial audit model supports changes involving expenses and event staff assignments.
+
+SecurityAuditLog records supported security-related administrative actions, including temporary password resets, with actor and target user references.
+
+These models provide specific audit capabilities. They do not constitute a complete, centralized, immutable audit trail for every business operation.
+
+A unified audit architecture covering all relevant business and authorization changes remains future work.
+
 Audit records must not contain passwords, access tokens, refresh tokens, or other secrets.
-8. Financial Data Modeling
+
+## 8. Financial Data Modeling
 Financial data requires special attention because rounding and precision errors can create incorrect quotations, payment schedules, and reports.
-8.1 Monetary Values
+
+### 8.1 Monetary Values
 Implemented monetary fields use PostgreSQL NUMERIC and Python Decimal.
 
 The current products and quote models use NUMERIC(12, 2) for monetary values. Quote item quantity uses NUMERIC(10, 2).
@@ -496,79 +652,114 @@ The current products and quote models use NUMERIC(12, 2) for monetary values. Qu
 The implementation must not use binary floating-point arithmetic for financial calculations. API input and output schemas use decimal-compatible values, and services calculate monetary amounts using Decimal.
 
 The exact precision must be reviewed if future requirements include higher-value transactions or additional currency conventions. The earlier conceptual recommendation of NUMERIC(14, 2) is not the current implemented type.
-8.2 Currency
+
+### 8.2 Currency
+
 EUR is the initial default currency for the product scope.
 
-The current implemented Quote and QuoteItem models do not yet store an explicit currency code on each record. Tenant-level currency configuration and multi-currency transaction modeling remain future work.
+The current PaymentSchedule model stores an explicit three-character currency code, defaulting to EUR.
 
-When currency support is implemented, financial records should store an explicit ISO 4217 currency code where appropriate. Currency symbols must not be embedded into stored numeric values.
+The current Quote and QuoteItem models do not store an explicit currency code. Expenses, payments, refunds, and employee compensation payments also do not independently store a currency code.
+
+Tenant-level currency configuration and consistent multi-currency transaction modeling remain future work.
+
+When broader currency support is implemented, financial records should store an explicit ISO 4217 currency code where appropriate. Currency symbols must not be embedded into stored numeric values.
 
 Changing a tenant's default currency must not silently convert historical financial records. Multi-currency conversion requires explicit exchange-rate and conversion policies.
-8.3 Rounding
+
+### 8.3 Rounding
 The current quote service uses decimal arithmetic and rounds monetary amounts to two decimal places using ROUND_HALF_UP.
 
 It calculates line totals, subtotal, discount, tax, and total amount using Decimal-based operations.
 
 The chosen rounding policy must remain consistent and covered by automated tests. Installment allocation and tax calculation rules will require additional specifications when those modules are implemented.
-8.4 Financial Snapshots
+
+### 8.4 Financial Snapshots
 The current quote item model preserves its own name, description, unit, quantity, unit price, and line total. These values do not change automatically when the associated catalog product changes.
 
 Future financial records must similarly preserve the values agreed at the time of the transaction, including payment conditions, installment amounts, employee compensation, discounts, and applicable taxes.
-9. Historical Preservation and Archiving
+
+## 9. Historical Preservation and Archiving
 CaterFlow must preserve important business history.
 
 Financial and commercial history must not be silently removed through ordinary application operations.
-9.1 Current Archiving Strategies
+
+### 9.1 Current Archiving Strategies
 The current implementation does not use one universal soft-delete column for every entity. Archiving is modeled according to entity needs:
 - Clients use an archive timestamp (archived_at).
 - Products use is_active to represent active or archived catalog entries.
 - Product categories use is_active and service-level rules that prevent archiving categories still in use by products or child categories.
+- Employees use an archive timestamp (archived_at).
 - Events are managed through status transitions, including cancellation; the event history is not removed by a normal delete operation.
 - Quotes use lifecycle statuses and have no ordinary hard-delete endpoint in the current API.
+
 These approaches must not be described as a universal deleted_at implementation.
-9.2 Historical Records
+
+### 9.2 Historical Records
 Quote items preserve the relevant commercial values as snapshots. A catalog product update or archive operation must not silently modify an existing quote item.
 
 Future approved quotations, payment records, event expenses, employee assignments, and audit records must preserve their historical meaning through explicit snapshot or history mechanisms.
-9.3 Deletion and Retention
+
+### 9.3 Deletion and Retention
 Deletion policies must account for:
 - Applicable legal retention requirements.
 - Contractual obligations.
 - Privacy obligations.
 - Financial auditability.
 - Backup retention.
+
 The platform must not retain personal information indefinitely without a valid purpose, but it must also not remove records required to satisfy legal or contractual obligations.
 
 A complete retention policy remains future operational and legal work.
-10. Audit Data
-A dedicated audit persistence model is not yet implemented.
 
-When implemented, critical operations should generate audit records that support investigation of important business changes, such as:
-- Quote status and approval changes.
-- Quote revision creation.
+## 10. Audit Data
+
+CaterFlow currently has dedicated persistence for selected financial and security audit operations.
+
+The financial audit model records controlled changes to supported financial fields, including previous and new values, the reason for the change, and the responsible user.
+
+The security audit model records supported administrative security actions.
+
+These models do not yet provide a complete audit trail across all business domains.
+
+Future audit improvements should cover:
+- Quote lifecycle and approval changes.
 - Event status changes and cancellation.
-- Employee assignment changes.
-- Payment recording and correction.
+- Workforce assignment changes beyond currently audited fields.
+- Payment recording, correction, and refund operations.
 - Expense creation and modification.
-- Role and membership changes.
+- Role, permission, and membership changes.
+- Relevant tenant configuration changes.
+
 Audit records should be append-only from the perspective of ordinary application users and must not store secrets.
-11. Indexing Strategy
+
+## 11. Indexing Strategy
 Indexes must support common application queries and preserve acceptable performance as tenant data grows.
 
 Indexes must be selected according to actual query patterns. The project should avoid creating unnecessary indexes on every column.
-11.1 Tenant Indexes and Constraints
+
+### 11.1 Tenant Indexes and Constraints
 Tenant-scoped models and relationships use tenant-aware constraints. Composite unique constraints such as (tenant_id, id) support composite foreign keys.
 
 The exact index set is defined in the SQLAlchemy models and Alembic migrations. It must be inspected against the current schema rather than assumed from this conceptual document.
-11.2 Implemented Examples
+
+### 11.2 Implemented Examples
 Current catalog and domain constraints include:
 - A partial unique index on (tenant_id, sku) for products where sku is not null.
 - A tenant-specific unique category name constraint on product_categories(tenant_id, name).
 - Tenant-aware unique constraints on referenced entity IDs where composite foreign keys require them.
 - Tenant-specific quote-number uniqueness on (tenant_id, quote_number).
 - Composite foreign-key relationships for clients, events, products, categories, quotes, quote items, memberships, and roles where defined by the models.
+- Tenant-aware unique constraints and foreign keys for menus and menu items.
+- Tenant-aware relationships for employees and event staff assignments.
+- Tenant-aware relationships for payment schedules, installments, payments, and refunds.
+- Tenant-aware relationships for expenses and expense payments.
+- Tenant-aware relationships for event financial adjustments and allocations.
+- Dedicated indexes for financial records, payment dates, installment due dates, and audit queries.
+
 Additional query indexes should be added when supported by measured query patterns and reviewed query plans.
-12. Constraints and Data Integrity
+
+## 12. Constraints and Data Integrity
 The database enforces important integrity rules through foreign keys, unique constraints, check constraints, and indexes.
 
 Implemented examples include:
@@ -585,14 +776,31 @@ Implemented examples include:
 - Product SKU uniqueness per tenant when supplied.
 - Category parent relationships restricted to the same tenant and self-parenting prevented.
 - Unique quote numbers within a tenant.
+- Positive employee compensation rates when default compensation is configured.
+- Valid employment and compensation types.
+- Non-negative planned and actual assignment hours and compensation values.
+- Unique employee assignment per event within a tenant.
+- Positive menu item quantities and non-negative menu prices.
+- Unique menu names within a tenant.
+- Positive payment schedule totals and installment amounts.
+- Valid payment installment types, percentages, and statuses.
+- Positive payment and refund amounts.
+- Valid payment methods and refund processing states.
+- Positive expense and expense payment amounts.
+- Valid expense categories.
+- Positive financial adjustment and allocation amounts.
+- Required reasons and supported entity types for financial audit records.
+
 Business rules that require multiple records, status transitions, or calculations are enforced by application services within transactions, with database constraints providing additional protection wherever practical.
 
 The database must not rely exclusively on frontend validation.
-13. Transaction Management
+
+## 13. Transaction Management
 Critical business operations execute within database transactions. Services control commit and rollback behavior for the operations they own; repositories generally perform persistence and flush operations without committing independently.
 
-Current transactional operations include client, event, product, product-category, and quote service operations.
-13.1 Quote Creation and Update
+Current transactional operations include client, event, product, product-category, menu, quote, workforce, payment, refund, expense, employee compensation, and financial adjustment operations.
+
+### 13.1 Quote Creation and Update
 The current quote service performs operations such as:
 1. Validate that the client belongs to the active tenant and is not archived.
 2. Validate an optional event and ensure it belongs to the selected client.
@@ -602,28 +810,63 @@ The current quote service performs operations such as:
 6. Calculate line totals and quote totals.
 7. Persist the quote and its items.
 8. Commit or roll back the operation consistently.
-13.2 Quote Number Generation
+
+### 13.2 Quote Number Generation
 Quote number generation locks the current tenant row using SELECT ... FOR UPDATE before determining the next sequential quote number. This serializes number generation for a tenant.
-13.3 Future Event Conversion
+
+### 13.3 Future Event Conversion
 Formal conversion of an approved quote version into an event is not implemented yet. When implemented, it must validate the approved commercial record, prevent duplicate conversion, create the event and related records in a transaction, and preserve the originating commercial snapshot.
-13.4 Future Payment Recording
-Payment recording is not implemented yet. Its eventual transaction must validate the obligation and amount, create the receipt, update derived installment status, record audit information, and preserve earlier payment history.
-14. Data Consistency and Derived Values
+
+### 13.4 Payment Recording and Refunds
+
+Payment operations validate the target installment, amount, and tenant ownership before recording a payment and updating the corresponding installment state.
+
+Refund operations validate the original payment and refund amount and preserve the refund record and processing information.
+
+The database stores payment and refund records independently rather than treating a financial balance as the only source of truth.
+
+### 13.5 Expense and Compensation Payments
+
+Expense payments and employee compensation payments are recorded as separate financial records linked to their respective expense or workforce assignment.
+
+These operations preserve the amount, payment date, method, and responsible user.
+
+### 13.6 Financial Adjustments
+
+Event financial adjustments represent additional charges or discounts associated with an event.
+
+Additional charges may create payment installments and use allocation records to associate the adjustment with relevant installments.
+
+Financial changes that require controlled correction must preserve the reason and responsible user through the available financial audit mechanism.
+
+## 14. Data Consistency and Derived Values
 The database should distinguish authoritative records from derived values.
 
 Current examples:
 - Product sale_price and cost_price are current catalog values.
 - Quote item unit_price and total_price are commercial snapshots for that quote.
 - Quote subtotal, discount_amount, tax_amount, and total_amount are calculated and stored by the quote service.
+- Payment schedules and installments represent financial obligations.
+- Payment records represent amounts actually received.
+- Refund records represent amounts returned to customers.
+- Expense records represent operational costs.
+- Expense payment records represent amounts paid against expenses.
+- Employee compensation payments represent amounts paid for workforce assignments.
+- Event financial adjustments represent additional charges or discounts.
+
 Future examples:
 - Payments received will be authoritative financial records.
 - Outstanding balance will be calculated from financial obligations and receipts.
 - Installment status may be derived from due amounts, receipts, and dates.
 - Dashboard totals will be calculated from underlying business records.
+
 Derived values must not become independent sources of truth without a clear reason. Any cached or materialized reporting data must be reconcilable with authoritative records.
 
 Financial calculations must have a single consistent implementation in the backend.
-15. Data Modeling and ORM Practices
+
+Financial summaries must be derived from the relevant obligations, receipts, refunds, expenses, compensation payments, and adjustments. They must not be treated as independent accounting records without reconciliation against their underlying transactions.
+
+## 15. Data Modeling and ORM Practices
 SQLAlchemy models reflect database constraints and relationships.
 
 Current practices include:
@@ -636,12 +879,15 @@ Current practices include:
 - Business rules implemented in services rather than hidden in ORM models.
 - Repository functions responsible for data access and persistence operations.
 - Tenant-aware sessions used for business operations.
+
 The ORM must not become the only source of data integrity. Important constraints must also exist in PostgreSQL.
 
 Query loading should be explicit where necessary to avoid N+1 query patterns. Repository query behavior should be validated as modules grow.
-16. Migration Strategy
+
+## 16. Migration Strategy
 Alembic manages database schema migrations. Every schema change must be version-controlled.
-16.1 Migration Rules
+
+### 16.1 Migration Rules
 - Migrations must have clear descriptions.
 - Migrations must be reviewed before deployment.
 - Migrations must preserve existing data unless a destructive change is explicitly planned and approved.
@@ -649,17 +895,31 @@ Alembic manages database schema migrations. Every schema change must be version-
 - Schema changes must be tested against a representative database.
 - Production schema changes must be applied through Alembic migrations.
 - Application startup must not run drop_all() or create_all() against the production database.
-16.2 Recent Domain Migrations
-The current development history includes these domain migrations:
-Revision	Change
-c9798f84f1c1	Events module
-9829b0d499bc	Quotes module
-36d66b01b120	Products and product categories
-11f177f93ded	Optional product link and unit snapshot on quote items
 
+### 16.2 Domain Migration History
 
-The current migration head after the quote/catalog integration is 11f177f93ded.
-16.3 Backward-Compatible Changes
+The database schema evolves through version-controlled Alembic migrations located in `backend/migrations/versions`.
+
+The migration history includes changes for:
+- Initial identity and tenant schema.
+- Client and event management.
+- Product catalog and product categories.
+- Quotes and quote items.
+- Optional catalog product references on quote items.
+- Menus and menu items.
+- Workforce and employee compensation.
+- Payment schedules, installments, payments, refunds, and financial adjustments.
+- Expenses and expense payments.
+- Financial audit records.
+- Security audit records.
+- Tenant selection and user action tokens.
+- User and tenant lifecycle changes.
+
+The current migration head in the repository is `c29e61f43515` (`create_security_audit_logs`).
+
+The migration chain, rather than a manually maintained list of selected historical revisions, is the source of truth for schema evolution.
+
+### 16.3 Backward-Compatible Changes
 Whenever practical, schema changes should follow an expand-and-contract strategy.
 
 For example:
@@ -668,8 +928,10 @@ For example:
 3. Populate existing records if necessary.
 4. Enforce new constraints only after data is ready.
 5. Remove obsolete structures only after compatibility is confirmed.
+
 This reduces deployment risk as the platform evolves.
-16.4 Test Database Schema
+
+### 16.4 Test Database Schema
 The automated test suite uses a dedicated PostgreSQL database named caterflow_test.
 
 The test fixture validates the database name before rebuilding the test schema with SQLAlchemy metadata. The current test setup uses Base.metadata.drop_all() followed by Base.metadata.create_all() against that isolated test database.
@@ -677,7 +939,8 @@ The test fixture validates the database name before rebuilding the test schema w
 This behavior is restricted to the test fixture. It is not part of application startup and must never be used against development or production data.
 
 Applying Alembic migrations to the test database, rather than relying only on metadata recreation, remains a future testing improvement so that migration paths can also be verified automatically.
-17. Backup and Recovery
+
+## 17. Backup and Recovery
 The production database must have an explicit backup and recovery strategy before production release.
 
 The strategy must define:
@@ -694,9 +957,11 @@ Backups must be protected with access controls and must not be publicly accessib
 A backup is not considered reliable until restoration has been tested.
 
 Status: Production backup provider, schedules, retention, RPO, RTO, and restoration procedures have not yet been configured or validated.
-18. Testing Requirements
+
+## 18. Testing Requirements
 Database tests verify both structure and behavior.
-18.1 Integrity Tests
+
+### 18.1 Integrity Tests
 Implemented tests cover relevant constraints and service/repository behavior, including:
 - Required fields and valid model construction.
 - Foreign-key relationships.
@@ -705,16 +970,27 @@ Implemented tests cover relevant constraints and service/repository behavior, in
 - Quote and quote-item monetary constraints.
 - Product type and unit validation.
 - Category hierarchy rules.
+- Workforce assignment constraints and compensation values.
+- Menu and menu-item relationships.
+- Payment schedule and installment constraints.
+- Payment and refund validation.
+- Expense and expense payment validation.
+- Financial adjustment and allocation constraints.
+- Financial audit record requirements.
+
 Not every database constraint currently has a dedicated direct SQL-level test. Coverage should be extended as new modules are implemented.
-18.2 Tenant Isolation Tests
+
+### 18.2 Tenant Isolation Tests
 The existing suite includes tenant isolation and authorization tests for implemented modules.
 
 The tests verify scenarios such as:
 - A tenant cannot retrieve another tenant's clients, events, products, categories, or quotes through tenant-scoped access.
 - Tenant-scoped relationships do not allow cross-tenant client, event, category, product, quote, membership, or role references where composite constraints are defined.
 - Permission checks are enforced by the backend.
+
 Tenant isolation must not be weakened to make tests pass.
-18.3 Financial Tests
+
+### 18.3 Financial Tests
 The existing quote tests cover:
 - Quote subtotal, discount, tax, and total calculations.
 - Decimal-based money handling and rounding.
@@ -723,15 +999,22 @@ The existing quote tests cover:
 - Negotiated quote item price without changing the catalog price.
 - Preservation of quote item snapshots after catalog changes.
 - Preservation of catalog links and snapshots when duplicating a quote.
-Payment installment reconciliation, partial payments, refunds, employee compensation, staff cost reconciliation, and expense calculations remain future test work because those modules are not yet implemented.
-18.4 Migration Tests
+
+The current test suite also covers implemented financial workflows, including payment schedules, installment calculations and status updates, payment recording, refund handling, expense records and payments, employee compensation payments, financial adjustments, and supported financial audit operations.
+
+Further coverage is still required for complete reconciliation scenarios, complex refund and correction cases, financial reporting consistency, and broader end-to-end financial workflows.
+
+### 18.4 Migration Tests
 Migrations are version-controlled and applied through Alembic in development.
 
 The current test database fixture recreates metadata and does not yet apply the complete Alembic migration chain as part of every test run.
 
 Automated tests for clean-database migration, sequential upgrades, preservation of existing data, and rollback behavior should be added before production release.
-19. Initial Database Module Organization
-The current and planned domain organization is:
+
+## 19. Database Module Organization
+
+The current database model is organized into the following domains:
+
 Identity and Access (implemented)
 ├── users
 ├── tenants
@@ -740,7 +1023,10 @@ Identity and Access (implemented)
 ├── permissions
 ├── role_permissions
 ├── membership_roles
-└── refresh_tokens
+├── platform_admins
+├── refresh_tokens
+├── tenant_selection_tokens
+└── user_action_tokens
 
 Clients (implemented)
 └── clients
@@ -752,54 +1038,75 @@ Catalog (implemented)
 ├── product_categories
 └── products
 
+Menus (implemented)
+├── menus
+└── menu_items
+
 Quotes (implemented)
 ├── quotes
 └── quote_items
 
-Workforce (planned)
+Workforce (implemented)
 ├── employees
-├── employee_assignments
-└── employee_time_entries
+├── event_staff_assignments
+└── employee_compensation_payments
 
-Payments (planned)
+Payments (implemented)
 ├── payment_schedules
 ├── payment_installments
-└── payments
+├── payments
+└── payment_refunds
 
-Expenses (planned)
-└── expenses
+Expenses (implemented)
+├── expenses
+└── expense_payments
+
+Financial Management (implemented)
+├── event_financial_adjustments
+├── event_financial_adjustment_allocations
+└── financial_audit_logs
+
+Security Audit (partially implemented)
+└── security_audit_logs
 
 Tenant Configuration (planned)
 └── tenant_settings
 
-Audit (planned)
-└── audit_logs
-This is a logical grouping, not a requirement to create separate PostgreSQL schemas. Planned entity names are conceptual and may change during detailed modeling.
-20. Open Decisions and Deferred Work
-The following items remain open or deferred:
-Decision or capability	Current status
-UUID primary key strategy	Implemented using UUID values generated by the application
-Shared PostgreSQL schema with tenant ownership	Implemented
-Application-level tenant isolation	Implemented through tenant-aware sessions, services, and constraints
-PostgreSQL RLS	Deferred; do not implement unless explicitly revisited
-Exact field definitions for Workforce	Open; module not implemented
-Event origin link to approved quote version	Open; current quote-to-event workflow is not implemented
-Quote version and approval persistence	Open; current quote lifecycle does not provide immutable version tables
-Payment schedule creation timing	Open business decision
-Payment and installment schema	Open; module not implemented
-Staff cost reconciliation model	Open; depends on Workforce and Expenses design
-Expense schema and correction history	Open; module not implemented
-Tenant settings model	Open; module not implemented
-Dedicated audit persistence	Open; module not implemented
-Explicit currency storage on commercial and financial records	Open; current quote tables do not store currency codes
-Soft-archive policy per future entity	To be defined during implementation
-Backup provider, retention, RPO, and RTO	Open; required before production
-Automated Alembic migration tests	Improvement planned before production
-Materialized reporting data	Future consideration; not required for the current MVP stage
+This is a logical grouping, not a requirement to create separate PostgreSQL schemas. The current implementation uses one shared PostgreSQL schema with tenant ownership.
 
+## 20. Open Decisions and Deferred Work
+The following items remain open or deferred:
+| Decision or capability | Current status |
+|---|---|
+| UUID primary key strategy | Implemented using UUID values generated by the application |
+| Shared PostgreSQL schema with tenant ownership | Implemented |
+| Application-level tenant isolation | Implemented through tenant-aware sessions, services, and constraints |
+| PostgreSQL RLS | Deferred; do not implement unless explicitly revisited |
+| Workforce core data model | Implemented |
+| Advanced employee time tracking and payroll | Deferred |
+| Event origin link to approved quote version | Open; formal quote-to-event conversion is not implemented |
+| Quote version and approval persistence | Open; immutable version tables are not implemented |
+| Payment schedules, installments, payments, and refunds | Implemented |
+| Automated payment gateway integration | Deferred |
+| Complete payment and refund reconciliation | Open |
+| Workforce compensation payment records | Implemented |
+| Full staff cost reconciliation | Open |
+| Expenses and expense payments | Implemented |
+| Expense receipt attachments and document storage | Open |
+| Event financial adjustments and allocations | Implemented |
+| Financial audit persistence | Partially implemented; supported financial fields and entities only |
+| Unified business audit persistence | Open |
+| Security audit persistence | Partially implemented |
+| Tenant settings model | Open; no dedicated tenant settings table |
+| Explicit currency storage | Partially implemented; PaymentSchedule stores currency, while other financial models require further review |
+| Soft-archive policy per future entity | To be defined during implementation |
+| Backup provider, retention, RPO, and RTO | Open; required before production |
+| Automated Alembic migration tests | Improvement planned before production |
+| Materialized reporting data | Future consideration; not required for the current MVP stage |
 
 These decisions should be documented through Architecture Decision Records when finalized.
-21. Architectural Principles
+
+## 21. Architectural Principles
 The following principles are mandatory:
 1. PostgreSQL is the authoritative relational database.
 2. Tenant ownership must be explicit and enforced.
@@ -808,11 +1115,12 @@ The following principles are mandatory:
 5. Historical commercial snapshots must be preserved.
 6. Critical business operations must use transactions.
 7. Repeated operations must be idempotent where required.
-8. Audit persistence must preserve critical business history when implemented.
+8. Audit persistence must preserve critical financial and security operations, with broader business audit coverage added as required.
 9. Schema changes must be managed through Alembic.
 10. Database access must be tested for tenant isolation and financial consistency.
 11. Backup and restoration procedures must be established before production.
 12. RLS remains deferred; application-level tenant isolation is the current approach.
 13. The test-only schema recreation process must never be executed against production.
 14. The database schema must evolve deliberately rather than through uncontrolled changes.
+
 End of document.

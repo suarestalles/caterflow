@@ -1,9 +1,9 @@
 # Authentication and Authorization Architecture
 
 **Project:** CaterFlow  
-**Document version:** 0.1  
-**Status:** Initial specification  
-**Last updated:** November 2026
+**Document version:** 0.2
+**Status:** Implementation-aligned specification
+**Last updated:** December 4, 2026
 
 ---
 
@@ -61,23 +61,31 @@ The authentication architecture separates two access contexts:
 
 These contexts are independent. Platform administration does not automatically grant access to tenant business data.
 
+The current implementation supports separate tenant and platform authentication contexts through dedicated backend endpoints and session validation dependencies.
+
+Tenant authentication establishes a tenant-specific session. Platform authentication establishes a platform session without a tenant context.
+
+Access tokens are validated against the corresponding context, and refresh-token sessions are persisted in the database.
+
 ### 3.1 Core Components
 
 The authentication system includes:
 
 - Global user accounts.
-- Password hashing and verification.
+- Password hashing using Argon2id.
 - Tenant memberships.
 - Platform administrator records.
-- Access tokens.
-- Refresh tokens.
-- Session management.
+- JWT access tokens.
+- Persisted refresh tokens.
+- Refresh token rotation and reuse detection.
+- Tenant selection tokens.
+- Tenant and platform session validation.
 - Tenant-scoped role-based access control.
-- Platform-level authorization.
+- Permission-based authorization.
 - Account activation and deactivation.
 - Tenant activation and suspension.
-
-Password recovery, email verification, invitations, and multi-factor authentication remain future capabilities.
+- Password change workflow.
+- Password recovery, email verification, user invitations, and multi-factor authentication remain future capabilities.
 
 ### 3.2 Authentication Contexts
 
@@ -85,6 +93,10 @@ Tenant authentication and platform authentication use separate login operations.
 
 Tenant authentication:
 - `POST /api/v1/auth/login`
+- `POST /api/v1/auth/select-tenant`
+- `POST /api/v1/auth/switch-tenant`
+- `GET /api/v1/auth/me`
+
 - Requires email, password, and tenant identifier.
 - Validates the user's global account.
 - Validates the selected tenant and membership.
@@ -92,6 +104,9 @@ Tenant authentication:
 
 Platform authentication:
 - `POST /api/v1/auth/platform/login`
+- `POST /api/v1/auth/platform/login`
+- `GET /api/v1/auth/platform/me`
+
 - Requires email and password.
 - Validates the user's global account.
 - Requires an active Platform Administrator record.
@@ -163,7 +178,13 @@ The initial password policy should:
 - Reject commonly compromised passwords when a suitable validation mechanism is available.
 - Never truncate passwords silently.
 
-The policy should balance security and usability.
+The backend currently uses the recommended password hashing configuration provided by pwdlib.
+
+The password hashing implementation uses Argon2id. Password verification is performed by the backend, and plaintext passwords are never persisted.
+
+The application also supports a mandatory password-change state through the must_change_password user attribute.
+
+A complete configurable password policy, compromised-password detection, and account recovery workflow remain future security improvements.
 
 ### 5.2 Password Storage
 
@@ -185,18 +206,21 @@ CaterFlow provides separate authentication flows for tenant users and Platform A
 
 ### 6.1 Tenant Login
 
-1. User submits email, password, and tenant identifier.
-2. Backend validates the request.
-3. Backend retrieves the global user account.
-4. Backend verifies the password hash.
-5. Backend checks whether the user account is active.
-6. Backend validates that the selected tenant exists and is active.
-7. Backend validates the user's membership in that tenant.
-8. Backend resolves the tenant authorization context.
-9. Backend creates the authenticated session.
-10. Backend issues access and refresh tokens.
+1. User submits email and password.
+2. Backend validates the credentials against the global user account.
+3. Backend verifies that the account is active.
+4. Backend retrieves the user's available active tenant memberships.
+5. Backend verifies that at least one accessible tenant exists.
+6. If only one tenant is available, the backend creates a tenant session directly.
+7. If multiple tenants are available, the backend issues a short-lived tenant-selection token and returns the available tenants.
+8. The user selects a tenant through the frontend.
+9. Backend validates the selection token and the user's membership in the selected tenant.
+10. Backend creates the tenant-specific session.
+11. Backend issues access and refresh tokens.
 
 A user must have a valid membership in the selected tenant.
+
+The tenant selection token is a temporary authentication artifact and is not equivalent to a tenant access token. It is valid only for the tenant-selection operation.
 
 ### 6.2 Platform Administrator Login
 
@@ -211,7 +235,7 @@ A user must have a valid membership in the selected tenant.
 
 Platform login does not require tenant membership.
 
-Platform authentication must not create implicit tenant access.
+Platform authentication creates a session without a tenant identifier. The platform access token must not contain a tenant context and must be validated through the dedicated platform authentication dependency.
 
 ### 6.3 Account and Tenant Restrictions
 
@@ -222,6 +246,10 @@ Authentication must be rejected when:
 - The selected tenant is suspended or otherwise unavailable.
 - The user does not have a membership in the selected tenant.
 - The user does not have an active Platform Administrator record when attempting platform login.
+- The user has no accessible active tenant membership.
+- The tenant-selection token is invalid or expired.
+- The platform administrator privilege has been revoked.
+- The refresh-token session has been revoked or expired.
 
 Invalid credentials must produce a generic authentication error.
 
@@ -238,29 +266,38 @@ Access tokens should contain only the information necessary for authentication a
 
 Recommended claims:
 
-| Claim | Purpose |
-|---|---|
-| sub | User identifier |
-| jti | Unique token identifier |
-| iss | Token issuer |
-| aud | Intended audience |
-| iat | Issued-at timestamp |
-| exp | Expiration timestamp |
+| Claim | Purpose | Current implementation |
+| --- | --- | --- |
+| sub | Global user identifier | Implemented |
+| type | Token type | Implemented |
+| tenant_id | Tenant context | Present only in tenant sessions |
+| sid | Refresh-token session family identifier | Implemented |
+| iat | Issued-at timestamp | Implemented |
+| exp | Expiration timestamp | Implemented |
+| iss | Token issuer | Not currently implemented |
+| aud | Intended audience | Not currently implemented |
+| jti | Unique access-token identifier | Not currently implemented |
 
 Tenant-specific roles and permissions should not be treated as permanently authoritative claims because memberships and permissions may change.
 
 The backend must validate the active tenant membership and required permissions when processing tenant-specific requests.
 
+The current JWT implementation validates the signature, configured signing algorithm, expiration, issued-at timestamp, subject, and token type.
+
+Tenant and platform contexts are distinguished by the presence or absence of tenant_id and are validated through separate backend dependencies.
+
+The session identifier (sid) is checked against the persisted refresh-token family to ensure that revoked sessions cannot continue using protected endpoints.
+
 ### 7.2 Token Lifetime
 
 Recommended initial configuration:
 
-| Token | Lifetime |
-|---|---|
-| Access token | 10–15 minutes |
-| Refresh token | Up to 30 days, subject to rotation and session policy |
+| Token | Current configuration |
+| Access token | 15 minutes |
+| Refresh token | 30 days |
+| Tenant selection token | 5 minutes |
 
-These values should be configurable through secure application settings.
+These values are currently configured in the application. They should remain configurable through secure settings and must be reviewed before production deployment.
 
 Short-lived access tokens reduce the impact of token exposure.
 
@@ -270,13 +307,19 @@ The application must use a maintained JWT library and a secure signing algorithm
 
 The selected algorithm and key-management strategy must be documented before production deployment.
 
-Signing secrets or private keys must never be committed to Git or embedded in frontend code.
+The JWT signing algorithm is configured through backend application settings. The signing secret is stored as a protected backend configuration value.
+
+The final production key-management, rotation, and secret-delivery strategy remains to be established.
 
 ## 8. Refresh Token Strategy
 
 Refresh tokens allow users to obtain new access tokens without entering their credentials repeatedly.
 
-CaterFlow should use refresh token rotation.
+CaterFlow implements persisted refresh-token rotation.
+
+Refresh tokens are generated using cryptographically secure random values. The database stores a SHA-256 hash of each refresh token rather than its raw value.
+
+Each refresh-token family is associated with a user and, when applicable, a tenant.
 
 Whenever a refresh token is successfully used:
 
@@ -289,19 +332,22 @@ Whenever a refresh token is successfully used:
 
 ### 8.1 Token Reuse Detection
 
-If an already-invalidated refresh token is reused, the system should treat this as a potential compromise.
+1. Backend hashes the supplied refresh token.
+2. Backend retrieves and locks the corresponding database record.
+3. Backend validates expiration and revocation state.
+4. Backend validates the global user account.
+5. Backend validates the associated tenant membership and tenant status, or the Platform Administrator privilege for platform sessions.
+6. Backend generates a new refresh token within the same token family.
+7. The previous token is revoked and linked to its replacement.
+8. A new access token and refresh token are returned.
 
-The associated token family or session should be revoked according to the session security policy.
+Reuse of a previously rotated refresh token triggers token-family revocation and a dedicated authentication error.
 
 ### 8.2 Refresh Token Storage
 
-Refresh tokens must be stored securely.
+Refresh-token hashes are persisted in the refresh_tokens database table.
 
-The database should store a cryptographic hash of each refresh token rather than the original token value.
-
-The original refresh token should only be available to the client.
-
-The exact client-side storage mechanism must be finalized alongside the frontend authentication implementation.
+Raw refresh tokens are returned to the frontend authentication layer and stored in protected HTTP-only cookies. They are not stored in browser localStorage.
 
 ## 9. Session Management
 
@@ -311,20 +357,21 @@ A session should contain information such as:
 
 | Field | Description |
 |---|---|
-| id | Unique session identifier |
-| user_id | Associated user |
-| refresh_token_hash | Stored refresh token hash |
-| token_family_id | Refresh token rotation family |
-| created_at | Session creation timestamp |
-| last_used_at | Last refresh or activity timestamp |
-| expires_at | Session expiration |
-| revoked_at | Session revocation timestamp |
-| user_agent | Optional client information |
-| ip_address | Optional security metadata |
+| id | Refresh-token record identifier |
+| user_id | Associated global user |
+| tenant_id | Associated tenant, nullable for platform sessions |
+| token_hash | SHA-256 hash of the raw refresh token |
+| family_id | Refresh-token family/session identifier |
+| expires_at | Token expiration |
+| revoked_at | Revocation timestamp |
+| replaced_by_token_id | Replacement token reference when rotated |
+| created_at | Creation timestamp |
 
 Sensitive information must be handled carefully, especially IP addresses and device metadata.
 
 Retention should follow the platform's security and privacy policies.
+
+The current session model uses refresh-token families to represent authenticated sessions. Access-token validation checks that the associated session family still has an active, unexpired refresh-token record.
 
 ### 9.1 Session Revocation
 
@@ -343,15 +390,17 @@ Short-lived access tokens may remain valid until expiration unless an additional
 
 The system must document this limitation and define how sensitive operations handle recently revoked sessions.
 
+The current implementation supports logout of the refresh-token family and revocation of the family when refresh-token reuse is detected.
+
+A dedicated user-facing session management interface and global logout-from-all-devices workflow remain future capabilities.
+
 ## 10. Logout Flow
 
-Logout must invalidate the current refresh token and revoke the corresponding session.
+The current logout endpoint revokes the refresh-token family associated with the supplied refresh token.
 
-The frontend must also clear its local authentication state.
+The frontend authentication layer then clears the access, refresh, session-type, and tenant-selection cookies.
 
-If the user chooses to log out from all devices, all active sessions must be revoked.
-
-Logout should be idempotent: repeating the operation must not create inconsistent session states.
+Repeated logout operations are handled safely when the supplied token is already unknown or revoked.
 
 ## 11. Password Recovery
 
@@ -379,6 +428,10 @@ Recovery tokens must:
 - Never appear in application logs.
 
 A recovery link must not disclose sensitive account information.
+
+The current implementation supports authenticated password changes through POST /api/v1/auth/change-password. This operation validates the current password, rejects reuse of the same password, updates the password hash, and clears the must_change_password flag.
+
+This is separate from the future email-based password recovery workflow described below.
 
 ## 12. Email Verification
 
@@ -417,6 +470,8 @@ The initial role model should include:
 
 These are initial role definitions, not necessarily immutable system-wide permission sets.
 
+The current application includes protected system roles such as Owner and Assistant, alongside tenant-managed roles. The exact role catalog and permission assignments are determined by the backend bootstrap and authorization configuration.
+
 ### 13.2 Permissions
 
 Permissions should represent specific operations rather than relying only on frontend pages.
@@ -425,25 +480,32 @@ Examples:
 
 | Permission | Description |
 |---|---|
-| customers.read | View customers |
-| customers.create | Create customers |
-| customers.update | Update customers |
-| customers.delete | Delete customers |
-| quotations.read | View quotations |
-| quotations.create | Create quotations |
-| quotations.approve | Approve quotations |
+| clients.read | View clients |
+| clients.create | Create clients |
+| clients.update | Update clients |
+| clients.archive | Archive clients |
+| clients.restore | Restore archived clients |
+| products.read | View products |
+| products.create | Create products |
+| products.update | Update products |
+| menus.read | View menus |
+| menus.create | Create menus |
+| quotes.read | View quotations |
+| quotes.create | Create quotations |
+| quotes.update | Update quotations |
+| quotes.send | Send quotations |
 | events.read | View events |
+| events.create | Create events |
 | events.update | Update events |
-| workforce.manage | Manage employees and assignments |
 | payments.read | View payments |
-| payments.manage | Manage payment records |
 | expenses.read | View expenses |
-| expenses.manage | Manage expenses |
-| reports.read | Access reports |
-| users.manage | Manage tenant users |
-| settings.manage | Manage company settings |
+| dashboard.read | Access dashboard |
 
-The permission catalog should evolve as business modules are implemented.
+The permission catalog is implemented through centralized permission codes. Effective permissions are calculated from the roles assigned to a tenant membership.
+
+Backend endpoints enforce permissions through the require_permission dependency. Role names alone are not authorization mechanisms.
+
+The Owner and Assistant roles are protected system roles. Their protection does not mean that their permissions are automatically interchangeable.
 
 ### 13.3 Role-Permission Relationship
 
@@ -515,11 +577,21 @@ Platform Administrators can manage global users and their tenant associations th
 
 A Platform Administrator record does not replace a tenant membership and does not grant implicit access to tenant resources.
 
+The current tenant authentication dependency validates the global user, the selected tenant, the active session family, the tenant's active state, and the existence of the corresponding membership.
+
+Memberships do not currently use an independent is_active attribute. Access is determined by the membership association and the active status of the global user and tenant.
+
+Effective permissions are resolved within the tenant context using the assigned membership roles.
+
 ## 15. Platform Administration and User Lifecycle
 
 Platform administration is a separate authorization domain from tenant-level RBAC.
 
 The Platform Administrator is responsible for managing the SaaS platform, including tenant accounts and global user identities.
+
+Platform user management is implemented through dedicated platform administration endpoints and a separate frontend interface.
+
+The platform administrator can manage global user records, tenant associations, and Platform Administrator privileges independently of tenant-level roles.
 
 ### 15.1 Platform User Management
 
@@ -560,6 +632,8 @@ When a user is deactivated:
 
 Reactivation restores the ability to authenticate, subject to the user's remaining memberships and privileges.
 
+Global user deactivation revokes associated refresh-token sessions. Existing memberships are retained so that reactivation does not require recreating the user's tenant associations.
+
 ### 15.4 Tenant Administration
 
 Platform Administrators can create, list, retrieve, update, suspend, and reactivate tenant accounts.
@@ -584,6 +658,13 @@ The backend must:
 - Enforce permission checks.
 - Prevent unauthorized resource access.
 - Avoid exposing sensitive authentication details in errors.
+- Validate the token type and authentication context.
+- Validate the persisted refresh-token session family for protected requests.
+- Reject tenant tokens on platform-only endpoints.
+- Reject platform tokens on tenant-only endpoints.
+- Validate tenant membership and tenant status for tenant requests.
+- Resolve permissions through the tenant authorization context.
+- Enforce the mandatory password-change state before allowing normal tenant operations.
 
 Sensitive operations should receive additional authorization checks where appropriate.
 
@@ -593,15 +674,21 @@ The frontend is responsible for providing a secure and understandable authentica
 
 Expected features:
 
-- Login page.
-- Logout action.
-- Password recovery page.
-- Password reset page.
-- Email verification flow.
-- Tenant selection.
-- Session expiration handling.
-- Unauthorized access handling.
-- Permission-aware navigation.
+| Feature | Status |
+| --- | --- |
+| Tenant login | Implemented |
+| Platform login | Implemented |
+| Tenant selection during login | Implemented |
+| Tenant switching backend flow | Implemented |
+| Tenant switching frontend experience | Further UI work required |
+| Logout | Implemented |
+| Refresh token handling | Implemented |
+| Session validation | Implemented |
+| Permission-aware navigation | Partially implemented |
+| Password change | Implemented |
+| Password recovery | Planned |
+| Email verification | Planned |
+| Session management interface | Planned |
 
 Frontend route protection improves usability but does not replace backend authorization.
 
@@ -609,22 +696,29 @@ The backend must remain secure even if a user modifies frontend code or sends AP
 
 ### 17.1 Token Storage
 
-The final token storage approach must be selected before implementation.
+The current frontend uses Next.js Route Handlers as the authentication boundary between the browser and the FastAPI backend.
 
-The preferred direction is:
+Authentication tokens are stored in cookies with the following names:
+- caterflow_access
+- caterflow_refresh
+- caterflow_session_type
+- caterflow_tenant_selection
+Cookie security configuration currently includes:
+- HttpOnly.
+- SameSite=Lax.
+- Secure enabled in production.
+- Restricted cookie paths where applicable.
+Access tokens have a 15-minute cookie lifetime. Refresh tokens have a 30-day cookie lifetime. Tenant-selection tokens have a 5-minute cookie lifetime.
 
-- Access token kept in memory where practical.
-- Refresh token protected through an appropriately configured `HttpOnly`, `Secure`, `SameSite` cookie when using a compatible browser architecture.
-- HTTPS required in production.
-- CSRF protections applied when cookie-based authentication requires them.
+The browser does not need to access raw tokens through JavaScript. Next.js server-side authentication utilities communicate with the backend and manage the authentication cookies.
 
-Persistent browser storage such as `localStorage` should not be used for long-lived refresh tokens because JavaScript-accessible storage increases exposure in an XSS incident.
-
-Cookie domain, CORS, CSRF, and frontend/backend deployment arrangements must be considered together.
+Production deployment must use HTTPS and validate cookie, CORS, origin, and CSRF-related behavior for the final deployment topology.
 
 ## 18. Brute Force and Abuse Protection
 
 Authentication endpoints must include abuse protection.
+
+Rate limiting, credential-stuffing protection, and centralized authentication abuse monitoring are not yet established as complete production controls. They remain required before public production exposure.
 
 Recommended controls:
 
@@ -659,6 +753,10 @@ Audit records should include relevant identifiers and timestamps without storing
 
 Audit access must be restricted according to the security model.
 
+Authentication and authorization operations are covered by automated tests and backend validation. However, a complete centralized security audit trail for all authentication events is not yet implemented.
+
+The system must not claim that every successful login, failed login, password change, or session event is already persisted in a dedicated audit log.
+
 ## 20. Testing Requirements
 
 Authentication and authorization must have dedicated automated tests.
@@ -673,8 +771,20 @@ Authentication and authorization must have dedicated automated tests.
 - Refresh token rotation works correctly.
 - Reused refresh tokens trigger the defined security response.
 - Revoked sessions cannot refresh.
-- Password recovery tokens are single-use.
 - Passwords are never returned in API responses.
+- Tenant login with one available membership.
+- Tenant login requiring tenant selection.
+- Tenant selection token validation and expiration.
+- Tenant switching between authorized memberships.
+- Platform login without tenant membership.
+- Platform login rejection without active administrator privilege.
+- Access-token rejection after session revocation.
+- Refresh-token rotation.
+- Refresh-token reuse detection.
+- Refresh-token rejection after user deactivation.
+- Refresh-token rejection after tenant suspension.
+- Password change with current-password validation.
+- Mandatory password-change enforcement.
 
 ### 20.2 Authorization Tests
 
@@ -685,6 +795,10 @@ Authentication and authorization must have dedicated automated tests.
 - Tenant administrators cannot manage users in another tenant.
 - Ownership restrictions are enforced.
 - Direct API requests cannot bypass frontend permission restrictions.
+- Platform tokens cannot access tenant-only endpoints.
+- Tenant tokens cannot access platform-only endpoints.
+- Platform Administrator privileges do not grant implicit tenant access.
+- Effective permissions are resolved from assigned tenant roles.
 
 ### 20.3 Security Tests
 
@@ -701,18 +815,28 @@ The following decisions must be finalized before production implementation:
 
 | Decision | Status |
 |---|---|
-| JWT signing algorithm and key management | Open |
-| Access and refresh token lifetimes | Proposed |
-| Frontend token storage implementation | Open |
-| Refresh token rotation and reuse response | Recommended |
-| Email provider | Open |
-| Email verification activation policy | Open |
-| Password recovery token lifetime | Open |
-| Final role-permission matrix | Open |
-| Custom tenant roles | Future consideration |
+| Global user identity | Implemented |
+| Separate tenant and platform authentication | Implemented |
+| Tenant selection during login | Implemented |
+| Tenant switching backend operation | Implemented |
+| Argon2id password hashing | Implemented |
+| JWT access tokens | Implemented |
+| Persisted refresh tokens | Implemented |
+| Refresh token rotation | Implemented |
+| Refresh token reuse detection | Implemented |
+| HTTP-only authentication cookies | Implemented |
+| Access token lifetime | Configured: 15 minutes |
+| Refresh token lifetime | Configured: 30 days |
+| Tenant-selection token lifetime | Configured: 5 minutes |
+| JWT signing algorithm and production key management | Production review required |
+| Issuer and audience claims | Future improvement |
+| Password recovery | Not implemented |
+| Email verification | Not implemented |
+| User invitation workflow | Not implemented |
+| Rate limiting and abuse monitoring | Production requirement |
+| CSRF and deployment security review | Production requirement |
 | Multi-factor authentication | Future consideration |
-| Google/Microsoft SSO | Future consideration |
-| Session management interface | Open |
+| Session management interface | Future consideration |
 | Account deletion and retention behavior | Open |
 
 ## 22. Architectural Principles
@@ -731,6 +855,12 @@ The following principles are mandatory:
 10. Critical authentication and authorization events must be auditable.
 11. Session and token handling must be designed to minimize the impact of credential theft.
 12. Security requirements must be covered by automated tests.
+13. Tenant and platform authentication contexts must remain independent.
+14. Refresh tokens must be persisted as hashes, rotated, and revocable.
+15. Authentication cookies must remain inaccessible to browser JavaScript.
+16. Tenant selection must be validated by the backend.
+17. Platform Administrator privileges must never imply tenant business-data access.
+18. Authentication implementation status must be distinguished from future security hardening requirements.
 
 ---
 

@@ -2,8 +2,9 @@
 
 **Project:** CaterFlow  
 **Document:** Architecture Decision Records  
-**Version:** 0.1  
-**Status:** Initial specification
+**Version:** 0.2  
+**Status:** Active — architecture decisions register  
+**Last Updated:** 2026-12-04
 
 ---
 
@@ -61,9 +62,11 @@ Examples:
 
 ```text
 ADR-001-modular-monolith.md
-ADR-002-shared-database-architecture.md
-ADR-003-jwt-authentication.md
-ADR-004-object-storage-provider.md
+ADR-002-shared-database-multi-tenancy.md
+ADR-003-jwt-authentication-and-refresh-tokens.md
+ADR-004-frontend-authentication-cookies.md
+ADR-005-application-level-tenant-isolation.md
+ADR-006-postgresql-row-level-security.md
 ```
 
 Rules:
@@ -204,30 +207,76 @@ ADRs complement the main project documentation.
 
 When an ADR changes an existing architectural assumption, the relevant documentation must be updated.
 
+The ADR register should remain consistent with the implemented
+architecture. When an architectural decision is already reflected
+in the codebase, its ADR should document the adopted approach rather
+than presenting it as an unresolved proposal.
+
+The absence of an individual ADR does not mean that an existing
+implementation decision is unapproved or that the implementation
+must be changed.
+
+ADRs should distinguish between:
+
+- Decisions already adopted and implemented.
+- Decisions accepted but awaiting full implementation.
+- Decisions still under evaluation.
+- Decisions explicitly deferred for future consideration.
+
 ---
 
-## 8. Initial ADR Backlog
+## 8. Initial ADR Register and Backlog
 
-The following topics are candidates for future ADRs.
+The following register identifies the architectural decisions that
+should be documented as CaterFlow evolves.
 
-They are not approved decisions unless an ADR is explicitly accepted.
+It distinguishes decisions already reflected in the implementation
+from architectural questions that remain open.
 
-| Suggested ID | Topic | Priority |
+### 8.1. Existing Implementation Decisions
+
+These topics describe architectural approaches already adopted
+in the current codebase. Their ADRs should document the rationale,
+trade-offs, and implementation details.
+
+| Suggested ID | Topic | Current State |
 |---|---|---|
-| ADR-001 | Modular Monolith Architecture | High |
-| ADR-002 | Shared Database and Shared Schema Multi-Tenancy | High |
-| ADR-003 | JWT Authentication and Refresh Token Strategy | High |
-| ADR-004 | PostgreSQL Row-Level Security Evaluation | High |
-| ADR-005 | Frontend Authentication Token Storage | High |
-| ADR-006 | Cloud Hosting Provider Selection | Medium |
-| ADR-007 | Object Storage Provider Selection | Medium |
-| ADR-008 | Email Delivery Provider Selection | Medium |
-| ADR-009 | Background Job Processing Strategy | Medium |
-| ADR-010 | PDF Generation Technology | Medium |
+| ADR-001 | Modular Monolith Architecture | Implemented |
+| ADR-002 | Shared Database and Shared Schema Multi-Tenancy | Implemented |
+| ADR-003 | JWT Authentication and Refresh Token Strategy | Implemented |
+| ADR-004 | Frontend Authentication Cookie Strategy | Implemented |
+| ADR-005 | Application-Level Tenant Isolation | Implemented |
 
-This backlog is a planning reference, not a requirement to create every ADR immediately.
+### 8.2. Open Architectural Decisions
 
-Some decisions may be sufficiently documented in the main architecture specifications and only require an ADR when their implementation details are finalized.
+These topics require further evaluation before an implementation
+decision can be considered accepted.
+
+| Suggested ID | Topic | Priority | Current State |
+|---|---|---|---|
+| ADR-006 | PostgreSQL Row-Level Security Evaluation | High | Deferred |
+| ADR-007 | Cloud Hosting Provider Selection | Medium | Open |
+| ADR-008 | Object Storage Provider Selection | Medium | Open |
+| ADR-009 | Email Delivery Provider Selection | Medium | Open |
+| ADR-010 | Background Job Processing Strategy | Medium | Open |
+| ADR-011 | PDF Generation Technology | Medium | Open |
+
+### 8.3. Register Maintenance
+
+The register is a planning and documentation reference.
+
+The status shown above describes the current implementation or
+decision state. It does not replace the formal status recorded
+inside each individual ADR.
+
+Existing implementation decisions should be documented without
+inventing historical discussions or alternatives that were never
+evaluated.
+
+Open decisions must remain Proposed until they have been reviewed
+and explicitly accepted.
+
+New architectural topics may be added as the product evolves.
 
 ---
 
@@ -240,6 +289,11 @@ Some decisions may be sufficiently documented in the main architecture specifica
 - Superseded ADRs must reference the ADR that replaced them.
 - Related documentation must be updated after a decision is accepted.
 - Implementation must follow accepted ADRs unless a new decision explicitly changes them.
+- The ADR register must distinguish implemented decisions from open architectural questions.
+- Existing implementation decisions should be documented based on verifiable code and configuration.
+- Proposed decisions must not be presented as implemented.
+- Deferred decisions must not be treated as approved implementation requirements.
+- ADR identifiers must remain stable even when the implementation evolves.
 
 ---
 

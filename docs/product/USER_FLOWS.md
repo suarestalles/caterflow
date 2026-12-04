@@ -1,9 +1,9 @@
 CaterFlow — User Flows
-Version: 0.2
-Status: Updated against current backend implementation
+Version: 0.3
+Status: Updated against current backend and tenant-facing application implementation
 Product: CaterFlow SaaS
 Initial market: Spain
-Last updated: November 27, 2026
+Last updated: December 4, 2026
 
 ## 1. Purpose
 This document describes the main user journeys and operational workflows planned for CaterFlow and records their current implementation status.
@@ -14,11 +14,12 @@ These flows guide interface design, backend implementation and database modeling
 
 ### 1.1 Implementation status convention
 The status shown in this document describes the current implementation, not only the intended product behavior:
-- Implemented — Backend: the corresponding backend models, business rules and API capabilities are implemented and covered by automated tests. This does not imply that a frontend screen is available.
-- Partially implemented — Backend: some of the workflow is implemented, but one or more important steps or business transitions remain unavailable.
-- Planned: the workflow is part of the product direction but has not yet been implemented.
-- Decision pending: the workflow requires a business decision before implementation.
+- Implemented — The backend behavior, authorization and relevant automated tests are implemented. The corresponding tenant-facing interface is also available when applicable.
+- Partially implemented — Core functionality exists, but important business transitions, integrations, interface capabilities or validation steps remain incomplete.
+- Planned — The workflow is part of the product direction but has not yet been implemented.
+- Decision pending — The workflow requires a business decision before implementation.
 The current development has prioritized the backend. Unless explicitly stated otherwise, this document does not claim that the frontend user interface, production deployment or end-to-end browser experience is complete.
+Implementation status must distinguish backend capabilities from tenant-facing interfaces. A functional screen does not imply that the complete business workflow, production deployment or end-to-end acceptance process is finished.
 
 ## 2. User Profiles
 The following profiles describe the intended users of CaterFlow. Their presence in this document does not mean that every profile-specific interface or workflow has already been implemented.
@@ -54,7 +55,7 @@ Main activities:
 - Manage customers, quotations, catalog items and events.
 - Monitor payments and expenses.
 - Access financial reports.
-Implementation status: Backend foundations and core business modules are implemented, including customer management, catalog, quotations, events, workforce and payments. Company configuration, expenses, reporting and the complete tenant-facing application remain pending.
+Implementation status: Core backend capabilities and tenant-facing interfaces are implemented, including customer management, catalog, menus, quotations, events, workforce, payments and expenses. Company profile configuration, complete onboarding and additional operational workflows remain pending.
 
 ### 2.3 Company Administrator
 Responsible for company configuration and administrative operations.
@@ -64,7 +65,7 @@ Main activities:
 - Configure company settings.
 - Manage catalogs and pricing.
 - Access authorized business information.
-Implementation status: Tenant-scoped roles and permissions are implemented. Global user identity and cross-tenant membership administration belong to the Platform Admin context. Complete tenant-facing user, company configuration and business administration interfaces remain pending.
+Implementation status: Tenant-scoped roles, memberships and permissions are implemented. Core tenant-facing business administration interfaces are available. Company configuration, complete user administration and additional onboarding capabilities remain pending.
 
 ### 2.4 Manager
 Responsible for commercial and operational coordination.
@@ -75,7 +76,7 @@ Main activities:
 - Coordinate event preparation.
 - Assign employees.
 - Track payments and expenses.
-Implementation status: Backend capabilities are available for customer, catalog, quotation, event, workforce and payment management, subject to permissions. Expenses, reporting and the tenant-facing management interfaces remain pending.
+Implementation status: Core customer, catalog, quotation, event, workforce and financial management capabilities are implemented in the backend and tenant-facing application. Complete operational planning, reporting enhancements and financial reconciliation remain under development.
 
 ### 2.5 Chef
 Responsible for food preparation and kitchen coordination.
@@ -128,23 +129,38 @@ The intended end-to-end CaterFlow workflow is:
 8. Event execution.
 9. Expense and payment tracking.
 10. Event closure and financial review.
-Implementation status: Partially implemented — Backend.
 
-The customer, catalog, quotation and basic event modules are implemented. However, the complete lifecycle is not yet available:
-- Quotations can be created, listed, retrieved, updated while in draft, sent and duplicated.
-- The quotation status model contains additional statuses, but a complete customer approval/rejection and versioning workflow is not implemented.
-- Events can be created and managed independently, but conversion from an approved quotation into an event is not implemented.
-- Employee planning, payments, expenses, dashboards and event financial closure remain planned.
-The implemented event status transitions are described in Section 7.3. The workflow must not be presented as an end-to-end operational process until the missing dependencies are delivered.
+Implementation status: Partially implemented — Backend and tenant-facing application.
+
+The main customer, catalog, quotation, event, workforce and financial management modules are implemented.
+
+Current capabilities include:
+- Customer registration, management and archival.
+- Product, service, category and menu management.
+- Quotation creation, editing while in draft, duplication, sending and status management.
+- Event creation, retrieval, updates and status transitions.
+- Workforce records and event assignments.
+- Payment installments and payment tracking.
+- Event expense registration and financial summaries.
+
+The complete lifecycle is not yet available:
+- Customer-side quotation approval and rejection workflows are incomplete.
+- Immutable quotation versioning is not implemented.
+- Formal conversion of an approved quotation into an event is not implemented.
+- Dedicated employee and freelancer access is pending.
+- Financial reconciliation and separate financial closure require further validation.
+- Production deployment and end-to-end client acceptance remain pending.
+
+The presence of an accepted quotation status or an optional event association does not establish that the formal quotation-to-event conversion workflow is implemented.
 
 ## 4. Customer Management Flow
 
 ### 4.1 Register a Customer
 Actor: Owner, Administrator or Manager, subject to assigned permissions.
-Implementation status: Implemented — Backend.
+Implementation status: Implemented — Backend and tenant-facing application.
 
 Steps:
-1. Open the Customers section (frontend workflow planned).
+1. Open the Customers section.
 2. Select the option to create a customer.
 3. Enter the customer type and identifying information.
 4. Provide at least an email address or phone number.
@@ -157,7 +173,7 @@ Expected backend result:
 - Customer records support individual and company customer types.
 
 ### 4.2 Update Customer Information
-Implementation status: Implemented — Backend.
+Implementation status: Implemented — Backend and tenant-facing application.
 
 Steps:
 1. Search for the customer within the active tenant.
@@ -167,7 +183,7 @@ Steps:
 Customer updates must not delete or cascade-delete related quotations or events. The current quotation and event models retain their customer references; a full immutable snapshot of every customer profile field is not currently implemented.
 
 ### 4.3 Archive a Customer
-Implementation status: Implemented — Backend.
+Implementation status: Implemented — Backend and tenant-facing application.
 
 Steps:
 1. Retrieve the customer.
@@ -182,7 +198,7 @@ Expected result:
 
 ### 5.1 Manage Product Categories
 Actor: Owner, Administrator or another user with the relevant category permissions.
-Implementation status: Implemented — Backend.
+Implementation status: Implemented — Backend and tenant-facing application.
 
 Steps:
 1. Create a category with a name and optional description.
@@ -199,12 +215,12 @@ Rules:
 
 ### 5.2 Register a Product or Service
 Actor: Owner, Administrator or another user with the relevant product permissions.
-Implementation status: Implemented — Backend.
+Implementation status: Implemented — Backend and tenant-facing application.
 
 CaterFlow uses one Product model for both physical products and services. The type field distinguishes product from service.
 
 Steps:
-1. Open the catalog management area (frontend workflow planned).
+1. Open the catalog management area.
 2. Create a product or service.
 3. Enter its name and optional description.
 4. Select its type and unit.
@@ -219,7 +235,7 @@ Expected backend result:
 - Products and services can be listed, searched, filtered, retrieved and updated.
 
 ### 5.3 Archive a Product or Service
-Implementation status: Implemented — Backend.
+Implementation status: Implemented — Backend and tenant-facing application.
 
 Steps:
 1. Retrieve the catalog item.
@@ -227,16 +243,25 @@ Steps:
 3. The backend sets the item as inactive.
 Archived products and services cannot be added to new quotation items. Existing quotation items retain their snapshots and references. Catalog archiving does not rewrite historical quotation data.
 
-### 5.4 Menus, Recipes and Inventory
-Implementation status: Planned.
+### 5.4 Menu Management, Recipes and Inventory
 
-Menu packages, menu composition, recipe information, ingredient-level costing and inventory movements have not been implemented. The current catalog supports individual products and services with categories and units; it must not be described as a complete menu or inventory system.
+Implementation status: Partially implemented.
+
+Menu management is implemented in the backend and tenant-facing application. Users can create and manage menus and their associated items.
+
+The current menu functionality does not represent a complete recipe or inventory system.
+
+The following capabilities remain outside the current implementation:
+- Ingredient-level recipe composition.
+- Ingredient consumption and stock movements.
+- Inventory management and replenishment.
+- Automated ingredient costing.
 
 ## 6. Quotation Management Flow
 
 ### 6.1 Create a Quotation
 Actor: Owner, Administrator or Manager, subject to quotes.create.
-Implementation status: Implemented — Backend.
+Implementation status: Implemented — Backend and tenant-facing application.
 
 Steps:
 1. Start a quotation.
@@ -263,7 +288,7 @@ Expected backend result:
 - A discount greater than the subtotal is rejected.
 
 ### 6.2 Quotation Item Snapshot
-Implementation status: Implemented — Backend.
+Implementation status: Implemented — Backend and tenant-facing application.
 
 Each quotation item stores its own commercial information, including name, description, unit, quantity, unit price and total price. product_id is optional and records the catalog reference when one was used.
 
@@ -290,13 +315,14 @@ Rules and limitations:
 - Historical versioning and revision comparison remain planned.
 
 ### 6.4 Send a Quotation
-Implementation status: Implemented — Backend.
+Implementation status: Implemented — Backend and tenant-facing application.
 
 Steps:
 1. Retrieve a draft quotation.
 2. Request the send operation.
 3. The backend changes its status to sent.
 The current operation records the status transition. Email delivery, PDF generation, external sharing and customer-side confirmation are not part of the implemented flow.
+The tenant-facing application provides quotation management and status controls. These controls do not replace a formal customer approval workflow or external document delivery.
 
 ### 6.5 Record Customer Approval or Rejection
 Implementation status: Planned.
@@ -318,7 +344,7 @@ The current update operation edits a draft quotation; it does not create a new i
 A future versioning workflow must preserve previous versions, identify the approved version and prevent approved commercial information from being silently overwritten.
 
 ### 6.7 Duplicate a Quotation
-Implementation status: Implemented — Backend.
+Implementation status: Implemented — Backend and tenant-facing application.
 
 Steps:
 1. Retrieve the original quotation.
@@ -344,7 +370,7 @@ PDF generation, company branding, document storage and delivery are not currentl
 
 ### 7.1 Create an Event
 Actor: Owner, Administrator or Manager, subject to event permissions.
-Implementation status: Implemented — Backend, independently of quotation conversion.
+Implementation status: Implemented — Backend and tenant-facing application.
 
 Steps:
 1. Start event creation.
@@ -363,12 +389,12 @@ Expected backend result:
 The current event model does not represent a completed operational conversion from an approved quotation. An event may be associated with a customer and can optionally be linked to a quotation in future workflow development, but the approved-quotation conversion process is not implemented.
 
 ### 7.2 Retrieve, List and Update an Event
-Implementation status: Implemented — Backend.
+Implementation status: Implemented — Backend and tenant-facing application.
 
 Users with the appropriate permissions can list and retrieve tenant-scoped events and update permitted event information. Cross-tenant records are not exposed.
 
 ### 7.3 Monitor Event Status
-Implementation status: Implemented — Backend, with a limited status workflow.
+Implementation status: Implemented — Backend and tenant-facing application.
 
 The implemented statuses are:
 Status	Description
@@ -399,10 +425,10 @@ Implementation status: Planned.
 
 The future workflow includes reviewing event date, location and guest count; reviewing approved menus and services; defining operational requirements; assigning employees; and recording responsibilities and schedules.
 
-Employee assignment, staffing overview, planned/actual hours and kitchen planning are not currently implemented.
+The tenant-facing application supports event details and workforce assignments. More advanced operational planning, preparation checklists, kitchen coordination and dedicated employee workflows remain planned.
 
 ### 7.6 Cancel an Event
-Implementation status: Implemented — Backend, with limited cancellation information.
+Implementation status: Implemented — Backend and tenant-facing application.
 
 Steps:
 1. Retrieve an eligible event.
@@ -412,13 +438,17 @@ Steps:
 The event is not physically deleted. A complete cancellation-reason workflow and financial consequences such as refunds or cancellation charges remain planned.
 
 ### 7.7 Operational and Financial Closure
-Implementation status: Planned.
+Implementation status: Partially implemented.
 
-Operational completion and financial settlement must remain independent concepts. The current event workflow supports the completed status, but it does not implement a separate financial closure, reconciliation or reopening workflow.
+The application supports operational event completion and financial information, including payments, expenses and financial summaries.
+
+Operational completion and financial settlement remain independent concepts.
+
+A complete financial reconciliation, controlled financial closure and reopening workflow still require further implementation and validation.
 
 ## 8. Workforce Management Flow
 
-Implementation status: Implemented — Backend; frontend pending.
+Implementation status: Implemented — Backend and tenant-facing application.
 
 ### 8.1 Register an Employee
 
@@ -440,13 +470,13 @@ Historical compensation information must remain consistent when default employee
 
 ### 8.4 Workforce Operational Interface
 
-The backend functionality is implemented, but the complete tenant-facing employee and event staffing interfaces remain pending.
+The tenant-facing application supports workforce management and event staff assignments.
 
-Dedicated employee and freelancer login experiences are not included in the current frontend implementation.
+Dedicated employee and freelancer login experiences, employee self-service, assignment acceptance and individual working-hour submission remain planned.
 
 ## 9. Payment Management Flow
 
-Implementation status: Implemented — Backend; frontend pending.
+Implementation status: Implemented — Backend and tenant-facing application.
 
 ### 9.1 Manage Payment Installments
 
@@ -466,33 +496,43 @@ The backend supports payment status handling and the financial state of payment 
 
 Payment status remains independent of event operational status.
 
-The complete tenant-facing payment management interface and end-to-end financial reconciliation remain pending.
+The tenant-facing application provides payment and installment management capabilities. Complete financial reconciliation, payment-provider integrations and additional validation of financial edge cases remain pending.
 
 ## 10. Event Expense Management Flow
 
-### 10.1 Record an Expense
-Implementation status: Planned — next backend module.
+Implementation status: Implemented — Backend and tenant-facing application.
 
-The intended workflow is:
+### 10.1 Record an Expense
+
+The current application supports event expense registration and management.
+
+The implemented workflow includes:
 1. Open an event.
 2. Access its Expenses section.
-3. Select an expense category.
-4. Enter description, amount and date.
-5. Optionally attach a receipt.
-6. Save the expense.
-Expense records, categories, receipt attachments and expense permissions have not yet been implemented.
+3. Select or provide the relevant expense information.
+4. Enter the description, amount and date.
+5. Save the expense.
+6. Review the expense in the event's financial information.
+
+Expense records are tenant-scoped and subject to the applicable permissions.
+
+Receipt storage and attachment handling require separate implementation.
 
 ### 10.2 Review Event Financial Results
-Implementation status: Planned. The backend already provides payment and workforce foundations. Complete event financial results still depend on Expenses and the subsequent reconciliation logic.
 
-A financial summary must distinguish approved quotation value, payments received, outstanding balances, actual expenses and estimated/actual results. These calculations depend on payment and expense modules that remain pending.
+Implementation status: Implemented — Core capabilities available.
+
+The application provides financial information associated with events, including payments, expenses and financial summaries.
+
+Further work remains necessary for complete financial reconciliation, validation of all financial edge cases and controlled financial closure.
 
 ## 11. Event Closure Flow
+
 Implementation status: Partially implemented.
 
-The backend supports event status management, workforce management and payment tracking.
+The application supports operational event completion and provides financial information through payments, expenses and event financial summaries.
 
-The complete closure process remains pending because expense registration and financial reconciliation are not yet available.
+The complete closure process still requires additional reconciliation and validation.
 
 The intended workflow is:
 1. Confirm that event execution has finished.
@@ -504,19 +544,28 @@ The intended workflow is:
 
 Event completion must not automatically imply financial settlement.
 
-## 12. Dashboard Flow
-Implementation status: Planned.
+Financial adjustments after event completion must follow the applicable permission requirements, include a justification and preserve an audit record.
 
-The intended flow is:
-1. User authenticates.
-2. User enters an authorized company context.
-3. The dashboard loads information available to that user.
-4. The user reviews relevant indicators.
-5. The user navigates to events, quotations, payments or expenses.
-Dashboard APIs, aggregated indicators and dashboard interface have not yet been implemented. Any future dashboard must respect tenant isolation and backend permissions.
+Operational completion must never automatically imply financial settlement.
+
+## 12. Dashboard Flow
+
+Implementation status: Partially implemented.
+
+The application provides dashboard and financial overview capabilities, including access to relevant business information according to tenant context and permissions.
+
+The current financial overview and reporting capabilities provide a foundation for monitoring business performance.
+
+Further dashboard enhancements remain planned, including:
+- Additional operational indicators.
+- More comprehensive commercial and financial analytics.
+- A dedicated indicator for quotations approaching their expiration dates.
+- Additional filtering and reporting capabilities.
+
+All dashboard information must respect tenant isolation and backend permissions.
 
 ## 13. Tenant and Company Context
-Implementation status: Partially implemented — Backend.
+Implementation status: Partially implemented — Backend and tenant-facing application.
 
 The current backend provides:
 - Users and tenant memberships.
@@ -525,20 +574,25 @@ The current backend provides:
 - Tenant-scoped database sessions and ORM filtering.
 - Backend permission checks.
 - Tenant-isolation validation, including cross-tenant access tests.
+- Tenant selection during login when a user belongs to multiple tenants.
+- Tenant-specific application context after authentication.
+- Frontend session handling through protected authentication cookies.
+
 The intended flow is:
 1. User authenticates.
 2. The backend identifies the user's authorized tenant membership/context.
 3. Requests execute within that tenant context.
 4. Each protected operation validates the active tenant and the required permission.
 5. A user with multiple memberships must use an authorized tenant context for each operation.
-The membership model supports a user having memberships in multiple tenants. A complete frontend tenant-selection and tenant-switching experience remains to be validated/implemented.
+
+The tenant-facing login flow supports tenant selection when a user has access to multiple tenants. A complete tenant-switching experience and additional onboarding capabilities remain pending validation.
 
 Tenant isolation currently relies on application/backend enforcement. PostgreSQL Row-Level Security (RLS) has explicitly been deferred and is not part of the current implementation.
 
 Company profile configuration, branding, default currency/language/timezone settings and a complete company onboarding interface remain planned.
 
 ## 14. Authentication and Authorization Flow
-Implementation status: Implemented — Backend foundations.
+Implementation status: Implemented — Backend and tenant-facing application, with remaining UX work.
 
 The current backend includes credential/security foundations, access-token validation, refresh-token persistence/lifecycle components, user identities, tenant memberships and permission-based authorization.
 
@@ -549,20 +603,26 @@ The intended protected-request flow is:
 4. The backend checks the required permission.
 5. The request executes using a tenant-scoped database session.
 6. Unauthorized or invalid requests are rejected.
+
 Current API behavior includes authentication rejection for unauthenticated requests, permission rejection for users lacking the required permission, and tenant-scoped resource lookup. The exact user-facing login, refresh, logout and tenant-switch screens remain frontend work.
+
+The tenant-facing application implements the login flow, session handling and tenant selection when multiple memberships are available.
+
+Additional session and account-management improvements, including a complete tenant-switching experience, remain pending.
 
 Authorization is based on permission codes, not role names. The backend remains the source of truth; frontend visibility restrictions alone are insufficient.
 
 ## 15. Internationalization Flow
-Implementation status: Planned.
 
-The intended flow is:
-1. User selects a preferred language.
-2. The interface displays translated content.
-3. Dates and numeric values follow the selected locale.
-4. Generated documents use the selected document language.
-5. Company-specific defaults are applied where appropriate.
-Initial supported product languages are Portuguese, Spanish and English. A complete translation system, language selection experience, locale-aware frontend formatting and multilingual PDF generation have not yet been implemented. The event model's default country code ES does not, by itself, mean that localization is complete.
+Implementation status: Partially implemented.
+
+The frontend uses next-intl and provides the initial internationalization foundation for Portuguese, Spanish and English.
+
+The application includes locale-aware routing and translation infrastructure.
+
+Further work remains necessary to validate complete translation coverage, date and numeric formatting across all screens, company-specific defaults and multilingual document generation.
+
+Generated quotation PDFs and other business documents must support the appropriate document language when document generation is implemented.
 
 ## 16. Error and Exception Scenarios
 The backend must handle at least the following cases. The listed HTTP statuses describe the current API behavior where the relevant operation is implemented; planned workflows will require their own error contracts.
@@ -578,15 +638,18 @@ Attempt to update a non-draft quotation	422 Unprocessable Content
 Attempt to cancel an event in a terminal/ineligible status	422 Unprocessable Content
 
 
-Additional planned scenarios include:
+Additional scenarios requiring further implementation or validation include:
 - Attempt to approve a quotation without a valid version.
 - Attempt to create an event from an unapproved quotation.
 - Duplicate event conversion requests.
 - Invalid payment amounts or payments exceeding an outstanding balance.
 - Event cancellation with existing payments.
-- Employee assignment conflicts.
+- Employee assignment conflicts and scheduling constraints.
 - Invalid or incomplete expense records.
-- Unauthorized modifications to closed events.
+- Unauthorized financial modifications after event completion.
+- Attempts to modify financially closed events.
+- Invalid or unauthorized financial adjustments.
+
 Errors must be communicated clearly without exposing sensitive technical information.
 
 ## 17. Open Questions and Decisions
@@ -605,25 +668,34 @@ The following items remain open or require product validation before their relat
 12. Quotation versioning: should every revision create a new immutable version, and how should an approved version be locked?
 13. Payment schedule trigger: should installments be generated at quotation approval or only when the quotation is converted into an event?
 14. Audit history: which operations require audit events and what retention policy applies?
+15. Financial audit: which additional financial operations must be included in the unified audit history?
+16. Receipt management: which file formats, size limits and storage policies should apply to expense receipts?
+17. Dashboard indicators: which commercial and operational indicators should be prioritized for the initial client validation?
+18. Quotation expiration: should quotations approaching expiration trigger notifications in addition to dashboard indicators?
+19. Employee access: should dedicated employee and freelancer accounts be included in a later MVP iteration?
 
 ## 18. Current Workflow Readiness Summary
-Workflow	Backend status	Main remaining work
-Authentication and authorization	Implemented foundations	Complete frontend experience and release validation
-Tenant context and isolation	Partially implemented	Company onboarding and complete tenant switching experience
-Customer management	Implemented	Frontend experience and later enhancements as required
-Product/service catalog and categories	Implemented	Frontend experience; menus and recipes remain separate work
-Quotation creation and draft update	Implemented	Versioning and full approval workflow
-Catalog-linked quotation items	Implemented	Continue integration validation as the product evolves
-Quotation sending	Implemented status operation	Actual document generation and delivery
-Quotation approval/rejection	Planned	Business workflow and audit trail
-Quotation PDF	Planned	PDF generation, branding and storage
-Basic event management	Implemented	Conversion from approved quotation and operational planning
-Employee/workforce management	Planned	Employee records, assignments and working hours
-Payments and installments	Planned	Payment schedules, registration and reconciliation
-Expenses	Planned	Expense records, categories and receipts
-Financial dashboards and reporting	Planned	Aggregations and reporting APIs/UI
-Localization	Planned	Translation and locale-aware experience
-Audit history	Planned	Audit model, capture and review workflows
+
+| Workflow | Current status | Main remaining work |
+|---|---|---|
+| Authentication and authorization | Implemented | Additional session and account-management UX |
+| Tenant context and isolation | Partially implemented | Complete tenant switching and company onboarding |
+| Customer management | Implemented | Further client validation and enhancements |
+| Product/service catalog and categories | Implemented | Additional catalog enhancements |
+| Menu management | Implemented | Recipes, ingredient costing and inventory |
+| Quotation creation and draft update | Implemented | Immutable versioning and complete approval workflow |
+| Catalog-linked quotation items | Implemented | Continued integration validation |
+| Quotation sending | Implemented status operation | PDF generation and external delivery |
+| Quotation approval/rejection | Partially implemented | Complete approval workflow and audit trail |
+| Quotation PDF | Planned | PDF generation, branding and storage |
+| Basic event management | Implemented | Formal quotation conversion and advanced operational planning |
+| Workforce management | Implemented | Dedicated employee access and advanced scheduling |
+| Payments and installments | Implemented | Complete reconciliation and additional financial validation |
+| Expenses | Implemented | Receipt storage and advanced expense workflows |
+| Financial overview and reports | Partially implemented | Additional indicators and reporting enhancements |
+| Event financial closure | Partially implemented | Reconciliation and controlled financial closure |
+| Localization | Partially implemented | Complete translation and locale validation |
+| Unified audit history | Partially implemented | Broader audit coverage and review interface |
 
 ## 19. Final Principles
 CaterFlow user flows must remain consistent with the backend business rules and permission model.
@@ -632,4 +704,4 @@ A flow must not be considered implemented merely because it appears in this docu
 
 The platform must preserve tenant isolation, financial accuracy and historical commercial information throughout the customer, catalog, quotation and event lifecycle.
 
-Document status: Updated to reflect the backend implementation as of November 20, 2026. Planned flows remain product requirements and must be implemented and validated before being described as available functionality.
+Document status: Updated to reflect the backend and tenant-facing application implementation as of December 4, 2026. Remaining business workflows, integrations and production validation must be completed before the platform is considered ready for production.

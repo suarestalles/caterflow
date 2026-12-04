@@ -2,8 +2,9 @@
 
 **Project:** CaterFlow  
 **Document:** Deployment Strategy  
-**Version:** 0.1  
-**Status:** Initial specification
+**Version:** 0.2
+**Status:** Implementation-aligned deployment strategy
+**Last updated:** December 4, 2026
 
 ---
 
@@ -25,6 +26,31 @@ This document describes the deployment strategy, not a provider-specific impleme
 
 The cloud provider and individual infrastructure services will be selected before production deployment.
 
+### Current Deployment Status
+
+CaterFlow currently supports local development with a PostgreSQL 17
+database orchestrated through Docker Compose.
+
+The frontend and backend are developed and executed independently.
+The current Docker Compose configuration does not build or orchestrate
+the application services.
+
+Production infrastructure has not yet been provisioned.
+
+The following capabilities remain pending:
+
+- Production frontend and backend hosting.
+- Managed production PostgreSQL.
+- Production object storage.
+- CI/CD automation.
+- Staging environment.
+- Centralized monitoring and error tracking.
+- Automated production backups and recovery procedures.
+- Production domain and HTTPS configuration.
+
+This document distinguishes existing development infrastructure
+from the target production architecture.
+
 ---
 
 ## 2. Deployment Principles
@@ -41,6 +67,14 @@ CaterFlow deployment must follow these principles:
 8. **Recoverability:** Production data must be backed up and restoration procedures must be tested.
 9. **Scalability:** Infrastructure must support horizontal application scaling when required.
 10. **Cost awareness:** Infrastructure must remain appropriate for an early-stage SaaS product.
+11. **Incremental deployment:** Infrastructure must be introduced
+    progressively, prioritizing the first customer validation
+    without compromising production security.
+12. **Implementation transparency:** Planned infrastructure must
+    not be represented as an existing or operational capability.
+13. **Operational simplicity:** The initial production architecture
+    should minimize infrastructure components and maintenance
+    overhead.
 
 ---
 
@@ -55,7 +89,24 @@ CaterFlow will use four logical environments.
 | Staging | Pre-production validation | Synthetic or anonymized data |
 | Production | Real customer operations | Actual business data |
 
-### 3.1 Local Development
+### 3.1 Environment Availability
+
+The environments have different implementation statuses:
+
+| Environment | Current Status |
+|---|---|
+| Local Development | Partially implemented |
+| Test / CI | Local automated testing implemented; CI infrastructure pending |
+| Staging | Not implemented |
+| Production | Not implemented |
+
+The current repository provides local PostgreSQL infrastructure
+through Docker Compose.
+
+Staging and production remain target environments and must be
+provisioned before the first production release.
+
+### 3.2 Local Development
 
 The local environment must allow developers to run the complete application without depending on production infrastructure.
 
@@ -71,7 +122,7 @@ Docker Compose will be used to simplify local service orchestration.
 
 Local development must not require access to production credentials or production data.
 
-### 3.2 Test / CI
+### 3.3 Test / CI
 
 The test environment must support automated execution of:
 
@@ -86,7 +137,15 @@ The environment must use isolated databases and disposable test data.
 
 Tests must never modify production data.
 
-### 3.3 Staging
+Backend automated tests currently use a dedicated PostgreSQL
+test database configured through TEST_DATABASE_URL.
+
+The test database is separate from the local development database.
+
+Automated CI execution is not yet configured in the repository.
+The test workflow currently depends on developer execution.
+
+### 3.4 Staging
 
 Staging must reproduce the production architecture as closely as reasonably possible.
 
@@ -102,7 +161,7 @@ It will be used for:
 
 Staging must not contain real customer information unless an explicitly approved and legally appropriate anonymization process is implemented.
 
-### 3.4 Production
+### 3.5 Production
 
 Production is the environment used by actual catering companies.
 
@@ -125,6 +184,28 @@ Production configuration must never be reused in development or staging.
 ## 4. Deployment Architecture
 
 ### 4.1 Logical Production Architecture
+
+### Architecture Status
+
+The following diagram represents the target production architecture,
+not the current deployed infrastructure.
+
+Current implementation:
+
+- Next.js frontend.
+- FastAPI backend.
+- PostgreSQL 17 local database.
+- Next.js Route Handlers acting as the frontend backend-for-frontend
+  layer for API communication.
+
+Not yet implemented:
+
+- Production reverse proxy or ingress configuration.
+- Managed PostgreSQL hosting.
+- Production object storage.
+- Production email service.
+- Centralized monitoring and logging infrastructure.
+- Automated CI/CD deployment pipeline.
 
 The initial production architecture will follow this structure:
 
@@ -159,6 +240,16 @@ Requirements:
 - Static assets should be served efficiently.
 - The frontend must communicate with the backend through the configured API URL.
 
+The current frontend is developed as a Next.js application and
+uses Next.js Route Handlers for backend API communication.
+
+The browser-facing API client communicates through internal
+`/api/backend/` routes rather than directly exposing backend
+authentication credentials.
+
+Production hosting and server-side environment configuration
+remain open decisions.
+
 The final hosting platform remains an open decision.
 
 ### 4.3 Backend Hosting
@@ -176,6 +267,22 @@ Requirements:
 - Use secure database connections.
 - Keep application instances stateless whenever possible.
 
+The backend currently uses FastAPI with Uvicorn.
+
+The application configuration is managed through Pydantic Settings.
+
+Current configuration defaults include:
+
+- Environment: development.
+- Debug mode: enabled by default.
+- API prefix: `/api/v1`.
+
+These development defaults must be explicitly overridden
+for production.
+
+A production ASGI server configuration, process management,
+resource limits, and deployment health checks remain pending.
+
 The backend must not depend on local container storage for persistent business data.
 
 ### 4.4 Database Hosting
@@ -192,11 +299,28 @@ Preferred initial approach:
 - Monitoring of database resource usage.
 - Separate databases or isolated instances for staging and production.
 
+Current local database configuration:
+
+- PostgreSQL image: `postgres:17`.
+- Docker container: `caterflow-db`.
+- Development database: `caterflow`.
+- Persistent Docker volume: `caterflow_postgres_data`.
+- Database health check: `pg_isready`.
+
+The current Compose configuration exposes PostgreSQL on
+host port 5432.
+
+This configuration is intended for local development and
+must not be reused as a public production database configuration.
+
 The database must not be publicly accessible without a strong operational justification and additional security controls.
 
 ### 4.5 Object Storage
 
-Production files must use an object storage service through the storage abstraction defined in `STORAGE.md`.
+Production object storage is a planned capability.
+
+The storage abstraction and provider integration have not
+yet been implemented.
 
 Expected content includes:
 
@@ -223,32 +347,52 @@ Temporary signed URLs may be used for controlled file downloads when appropriate
 
 ### 5.1 Docker Compose
 
-Docker Compose will orchestrate local services.
+The current `docker-compose.yml` defines the following service:
 
-Expected services:
+| Service | Image | Responsibility | Status |
+|---|---|---|---|
+| db | postgres:17 | Local PostgreSQL database | Implemented |
 
-| Service | Responsibility |
-|---|---|
-| frontend | Next.js application |
-| backend | FastAPI application |
-| db | PostgreSQL |
-| storage | Local persistent file storage |
-| mail | Optional local email testing service |
+The configuration includes:
 
-The exact service configuration will be defined during implementation.
+- Container name: `caterflow-db`.
+- Database name: `caterflow`.
+- Persistent volume: `caterflow_postgres_data`.
+- PostgreSQL health check using `pg_isready`.
+- Host port mapping: `5432:5432`.
+
+The following services are not currently defined in Docker Compose:
+
+- Frontend.
+- Backend.
+- Object storage.
+- Email testing service.
 
 ### 5.2 Local Persistence
 
-Persistent Docker volumes should be used for:
+The current Docker Compose configuration persists PostgreSQL
+data through the `caterflow_postgres_data` volume.
 
-- PostgreSQL data.
-- Local uploaded files.
+Persistent file storage is not currently configured through
+Docker Compose.
 
-Developers must be able to reset the local environment without affecting other environments.
+Local database resets must be performed carefully to avoid
+unintended data loss.
 
 ### 5.3 Local Configuration
 
 Local configuration must be stored in environment-specific files excluded from Git.
+
+Current repository configuration examples:
+
+- Root `.env.example`: PostgreSQL password.
+- `backend/.env.example`: database URLs and JWT secret key.
+
+The backend configuration uses Pydantic Settings and reads
+environment variables from `.env`.
+
+The example files contain placeholders and must not be used
+with production credentials.
 
 A `.env.example` file must document the required variables without containing real secrets.
 
@@ -260,16 +404,38 @@ Application configuration must be provided through environment variables or an e
 
 Examples of configuration categories:
 
-| Category | Examples |
+### Current Backend Configuration
+
+The backend currently defines the following settings:
+
+| Setting | Purpose |
 |---|---|
-| Application | APP_ENV, DEBUG, APP_URL |
-| API | API_HOST, API_PORT, API_BASE_URL |
-| Database | DATABASE_URL |
-| Authentication | JWT_SECRET_KEY, JWT_ACCESS_TOKEN_EXPIRE_MINUTES |
-| Storage | STORAGE_BACKEND, STORAGE_BUCKET |
-| Email | SMTP_HOST, SMTP_PORT, EMAIL_FROM |
-| CORS | CORS_ALLOWED_ORIGINS |
-| Monitoring | LOG_LEVEL, ERROR_TRACKING_DSN |
+| APP_NAME | Application name |
+| APP_VERSION | Application version |
+| ENVIRONMENT | Runtime environment |
+| DEBUG | Debug mode |
+| API_V1_PREFIX | API version prefix |
+| DATABASE_URL | Main database connection |
+| TEST_DATABASE_URL | Automated test database connection |
+| JWT_SECRET_KEY | JWT signing secret |
+| JWT_ALGORITHM | JWT signing algorithm |
+| ACCESS_TOKEN_EXPIRE_MINUTES | Access token lifetime |
+| REFRESH_TOKEN_EXPIRE_DAYS | Refresh token lifetime |
+| TENANT_SELECTION_TOKEN_EXPIRE_MINUTES | Tenant selection token lifetime |
+
+These settings are defined in `backend/app/core/config.py`.
+
+### Additional Production Configuration
+
+The following configuration categories must be introduced
+or finalized when their corresponding infrastructure is implemented:
+
+- CORS allowed origins.
+- Production frontend and backend URLs.
+- Object storage credentials and bucket configuration.
+- Email provider credentials.
+- Error tracking and monitoring.
+- Production logging configuration.
 
 These names are illustrative and may be refined during implementation.
 
@@ -295,17 +461,36 @@ Rules:
 
 ### 6.2 Environment Configuration Files
 
-The repository should include:
+Current configuration example files:
 
-- `.env.example` for documented configuration.
-- Local environment files excluded through `.gitignore`.
-- Environment-specific production and staging configuration managed outside the repository.
+- `.env.example`
+- `backend/.env.example`
+
+Frontend and production-specific configuration examples
+must be added when the deployment architecture is defined.
 
 ---
 
 ## 7. Database Deployment and Migrations
 
 Database schema changes must be managed through Alembic migrations.
+
+### Current Migration Workflow
+
+Database schema management is implemented through Alembic.
+
+The repository maintains migration scripts under
+`backend/migrations/versions/`.
+
+The current development workflow supports:
+
+- Applying migrations.
+- Inspecting migration heads.
+- Checking model and database schema consistency.
+- Testing migrations against PostgreSQL.
+
+Automated migration execution as part of a production
+deployment pipeline has not yet been implemented.
 
 ### 7.1 Migration Rules
 
@@ -347,14 +532,21 @@ This reduces the risk of downtime during deployments and rollbacks.
 
 ### 7.4 Health Endpoints
 
-The backend should expose:
+The backend currently exposes:
 
-- A liveness endpoint to indicate that the application process is running.
-- A readiness endpoint to indicate that the application can accept requests.
+- `/api/v1/live`: indicates that the application process
+  is responding.
 
-The readiness check should verify critical dependencies, including database connectivity.
+The current endpoint returns a simple liveness status.
 
-Health endpoints must not expose credentials, internal configuration, or sensitive infrastructure details.
+The following capabilities remain pending:
+
+- Dedicated readiness endpoint.
+- Database connectivity validation through readiness checks.
+- Dependency health reporting.
+
+Health endpoints must not expose credentials, internal
+configuration, or sensitive infrastructure details.
 
 ---
 
@@ -370,6 +562,23 @@ The frontend deployment process must include:
 6. Deployment to the target hosting environment.
 7. Post-deployment smoke tests.
 
+### Current Frontend Validation
+
+The frontend currently provides the following package scripts:
+
+- `npm run lint`
+- `npm run build`
+
+TypeScript validation is performed separately through:
+
+`npx tsc --noEmit`
+
+These checks have been executed successfully in the
+latest reported local validation.
+
+Automated frontend unit, component, and end-to-end testing
+are not yet configured as part of the deployment pipeline.
+
 The frontend must use the correct API URL for each environment.
 
 Public frontend variables must contain only information safe to expose to users.
@@ -380,7 +589,18 @@ Private credentials and server-side configuration must remain on the backend or 
 
 ## 9. CI/CD Pipeline
 
-CaterFlow should use an automated CI/CD pipeline.
+### Current CI/CD Status
+
+Automated CI/CD is not currently configured.
+
+No active GitHub Actions workflow or automated production
+deployment pipeline has been established in the repository.
+
+Backend tests, frontend linting, TypeScript validation,
+and production builds are currently executed manually.
+
+The workflows described below represent the target
+automation strategy.
 
 The specific provider remains an open decision.
 
@@ -434,7 +654,11 @@ flowchart TD
 
 ## 10. Domain, HTTPS, and Network Configuration
 
-Production must use a registered domain.
+No production domain, DNS configuration, reverse proxy,
+or production TLS certificate has been selected or configured.
+
+All domain and HTTPS requirements in this section are
+production prerequisites.
 
 Requirements:
 
@@ -460,6 +684,18 @@ These are illustrative placeholders, not selected domains.
 ## 11. Monitoring and Logging
 
 Production must provide enough observability to detect failures and investigate incidents.
+
+### Current Observability Status
+
+The application currently provides basic application
+responses and backend health information.
+
+Centralized logging, error tracking, infrastructure
+monitoring, alerting, and production dashboards have
+not yet been configured.
+
+The requirements below define the expected production
+observability capabilities.
 
 ### 11.1 Application Logging
 
@@ -513,6 +749,7 @@ Monitoring thresholds must be defined based on actual production behavior rather
 ---
 
 ## 12. Backup and Disaster Recovery
+Automated production backups and restore testing are not configured.
 
 Production business data must be protected against accidental loss, infrastructure failure, and operational mistakes.
 
@@ -565,6 +802,7 @@ These objectives depend on business requirements, infrastructure costs, and oper
 ---
 
 ## 13. Background Jobs
+No dedicated background worker or queue infrastructure has been implemented.
 
 The initial architecture does not require a separate worker service unless asynchronous operations become necessary.
 
@@ -591,6 +829,7 @@ Background processing must not bypass authorization or tenant isolation rules.
 ---
 
 ## 14. Scaling Strategy
+Horizontal application scaling has not been configured or validated.
 
 The initial infrastructure should prioritize simplicity and reliability.
 
@@ -624,6 +863,7 @@ Object storage should handle persistent files independently of backend instance 
 ---
 
 ## 15. Security Hardening
+Production hardening remains pending and must follow SECURITY.md.
 
 Before production launch, the deployment must satisfy the following requirements:
 
@@ -646,6 +886,7 @@ Security requirements defined in `SECURITY.md` remain mandatory.
 ---
 
 ## 16. Deployment and Rollback Procedure
+No automated production deployment or rollback procedure currently exists.
 
 Every production release must have a documented deployment and recovery procedure.
 
@@ -686,6 +927,7 @@ Database migrations must be designed with rollback implications in mind.
 ---
 
 ## 17. Operational Runbook
+Operational procedures must be finalized before production launch.
 
 A production runbook must be maintained with procedures for:
 
@@ -706,6 +948,13 @@ Operational documentation must be updated whenever deployment architecture or cr
 ---
 
 ## 18. Production Readiness Checklist
+The following checklist represents production launch requirements.
+
+Items must only be marked as completed after implementation
+and validation in the actual production environment.
+
+Passing local development tests does not establish
+production readiness.
 
 Before the first production release, verify:
 
@@ -728,6 +977,14 @@ Before the first production release, verify:
 - [ ] Critical workflows validated.
 - [ ] Production deployment and rollback procedures documented.
 - [ ] GDPR and applicable legal obligations reviewed with qualified professionals.
+- [ ] Production debug mode explicitly disabled.
+- [ ] Production ASGI server configuration validated.
+- [ ] Database connectivity and readiness checks implemented.
+- [ ] Production frontend-to-backend communication validated.
+- [ ] Tenant isolation validated in the deployed environment.
+- [ ] Production secrets and credentials reviewed.
+- [ ] Deployment version identification implemented.
+- [ ] Production rollback procedure tested.
 
 ---
 
@@ -735,7 +992,20 @@ Before the first production release, verify:
 
 Infrastructure costs must be monitored from the beginning.
 
-The initial deployment should avoid unnecessary services and infrastructure complexity.
+The initial deployment budget must prioritize the minimum
+infrastructure required for reliable operation.
+
+Provider selection should consider:
+
+- Monthly baseline cost.
+- Included resource limits.
+- Database backup and recovery costs.
+- Storage and network transfer costs.
+- Scaling costs.
+- Operational complexity.
+
+No cloud provider or production hosting plan has been
+selected yet.
 
 Cost monitoring should include:
 
@@ -773,12 +1043,54 @@ The following decisions remain open:
 | DEP-011 | RPO and RTO targets | Open |
 | DEP-012 | Background worker strategy | Deferred |
 | DEP-013 | Production resource sizing | Open |
+| DEP-014 | Production ASGI server and process configuration | Open |
+| DEP-015 | Production readiness and dependency health checks | Open |
+| DEP-016 | Production environment variable inventory | Open |
+| DEP-017 | Frontend-to-backend network architecture | Open |
+| DEP-018 | Production deployment versioning strategy | Open |
+| DEP-019 | Production database connection pooling configuration | Open |
 
 These decisions must be evaluated before the production deployment milestone.
 
 ---
 
-## 21. Final Principles
+## 21. Current Deployment Snapshot
+
+The following table summarizes the actual deployment status
+of CaterFlow.
+
+| Capability | Status |
+|---|---|
+| Local PostgreSQL 17 | Implemented |
+| Docker Compose database service | Implemented |
+| Backend FastAPI application | Implemented |
+| Frontend Next.js application | Implemented |
+| Backend environment configuration | Implemented |
+| Alembic database migrations | Implemented |
+| Dedicated test database configuration | Implemented |
+| Production Docker images | Not implemented |
+| Application container orchestration | Not implemented |
+| Staging environment | Not implemented |
+| Production hosting | Not implemented |
+| Managed production database | Not selected |
+| Production object storage | Not implemented |
+| Automated CI/CD | Not implemented |
+| Production monitoring | Not implemented |
+| Automated production backups | Not configured |
+| Production domain and HTTPS | Not configured |
+| Production rollback procedure | Not implemented |
+
+### Deployment Readiness
+
+CaterFlow has a functional local development and testing
+foundation, but it is not yet production-deployable.
+
+The next deployment milestone should focus on selecting
+a cost-effective hosting architecture, defining production
+configuration, and establishing a reproducible staging
+environment before the first production release.
+
+## 22. Final Principles
 
 The CaterFlow deployment strategy must ensure that:
 

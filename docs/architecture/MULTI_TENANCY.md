@@ -1,9 +1,9 @@
 # Multi-Tenancy Architecture
 
 **Project:** CaterFlow  
-**Document version:** 0.1  
-**Status:** Initial specification  
-**Last updated:** November 2026
+**Document version:** 0.2 
+**Status:** Implementation-aligned specification
+**Last updated:** December 4, 2026
 
 ---
 
@@ -11,11 +11,23 @@
 
 This document defines how CaterFlow will support multiple catering companies (tenants) within a single SaaS platform.
 
-The main objective is to ensure that each company can independently manage its customers, employees, quotations, events, financial records, settings, and documents without accessing information belonging to another company.
+The main objective is to ensure that each company can independently manage its:
+Clients.
+Workforce records and employee assignments.
+Products, services, and product categories.
+Menus and menu items.
+Quotes and quote items.
+Events.
+Payments and payment installments.
+Expenses and employee-related financial records.
+Financial summaries and reports.
+Tenant-specific configuration when implemented.
 
 Multi-tenancy must be implemented as a fundamental architectural requirement, not as an additional feature.
 
 Security and data isolation must be enforced by the backend and database layers.
+
+Application-level tenant isolation is implemented through tenant-aware database sessions, ORM query filtering, ownership validation, authorization checks, and tenant-aware database constraints. PostgreSQL Row-Level Security (RLS) remains deferred.
 
 ## 2. Multi-Tenancy Strategy
 
@@ -94,6 +106,8 @@ The current implementation does not use an independent active/inactive flag on M
 
 Removing a membership does not delete the global user or unrelated memberships.
 
+Membership existence establishes the association between a global user and a tenant. The current model does not use an independent membership active/inactive flag. Removing a membership removes that tenant association without deleting the global user or unrelated memberships.
+
 ### 3.4 Platform Administrator
 
 A Platform Administrator is a global administrative privilege associated with a User.
@@ -113,6 +127,8 @@ Platform Administrator privileges do not automatically grant access to tenant bu
 
 A Platform Administrator must also have a valid tenant membership to access a tenant's operational resources.
 
+Platform-level database operations use an explicitly controlled platform-access session. This access mode is restricted to platform operations and must never be treated as authorization to access tenant business data.
+
 ## 4. Data Ownership
 
 Every business record must have a clearly defined owner.
@@ -122,22 +138,21 @@ Every business record must have a clearly defined owner.
 The following entities must belong to a tenant:
 
 | Entity | Tenant ownership |
-|---|---|
-| Customers | Required |
-| Employees | Required |
+| --- | --- |
+| Clients | Required |
+| Employees and workforce records | Required |
 | Employee assignments | Required |
-| Catalog items | Required |
-| Menus | Required |
-| Pricing rules | Required |
-| Quotations | Required |
-| Quotation versions | Required |
+| Products and services | Required |
+| Product categories | Required |
+| Menus and menu items | Required |
+| Quotes and quote items | Required |
 | Events | Required |
-| Payment schedules | Required |
-| Payments | Required |
+| Payments and installments | Required |
 | Expenses | Required |
-| Uploaded documents | Required |
-| Company settings | Required |
-| Audit records | Required |
+| Employee-related financial records | Required |
+| Financial adjustments and audit records | Required where applicable |
+| Uploaded documents | Required when implemented |
+| Company settings | Required when implemented |
 
 All tenant-owned records must include a non-null `tenant_id`.
 
@@ -160,9 +175,11 @@ Memberships, roles, membership-role assignments, and role-permission assignments
 
 Platform-level access must not bypass tenant authorization or tenant data isolation.
 
+Platform-level entities and tenant-scoped entities must use their respective database access paths. Platform access is an explicit technical privilege and must not be exposed as a general-purpose tenant data access mechanism.
+
 ## 5. Tenant Context Resolution
 
-Every authenticated request that accesses tenant-owned resources must execute within a validated tenant context.
+Every authenticated request that accesses tenant-owned resources must execute within a validated tenant context. The backend establishes this context after authenticating the user and validating the selected tenant membership. Tenant ownership is enforced through the tenant-aware database session and backend authorization mechanisms.
 
 The backend must never trust a tenant identifier simply because it was supplied by the frontend.
 
@@ -178,27 +195,30 @@ The backend must reject requests when the user does not have an active membershi
 
 ### 5.1 Tenant Selection
 
-The frontend will need a consistent mechanism for selecting the active tenant.
+The current login flow supports tenant selection when a global user belongs to multiple tenants.
 
-The exact API contract for transmitting the selected tenant will be defined during implementation.
+The user first authenticates using email and password. When multiple tenant memberships are available, the backend provides a tenant-selection flow before issuing the tenant-specific authenticated context.
 
-Regardless of whether the identifier is provided through a request header, route, or another mechanism, the backend must independently validate the user's membership.
+The selected tenant is not trusted solely because it was supplied by the frontend. The backend validates the user's association with the selected tenant before granting access.
 
-The tenant identifier is a selection parameter, not proof of authorization.
+Manual tenant UUID entry is not part of the user-facing login flow.
+
+A complete tenant switching experience within the authenticated application remains subject to further frontend work.
 
 ### 5.2 Request Lifecycle
 
 Every request involving tenant-owned data should follow this sequence:
 
-1. Authenticate the user.
-2. Identify the requested tenant.
-3. Validate the user's membership.
-4. Resolve the active tenant context.
-5. Check the required permissions.
-6. Execute the application use case within the tenant context.
-7. Restrict all database operations to that tenant.
-8. Record relevant audit information.
-9. Return only authorized data.
+1. Authenticate the global user.
+2. Resolve the selected tenant context.
+3. Validate the user's tenant membership.
+4. Verify that the tenant is operational and accessible.
+5. Resolve the required tenant permissions.
+6. Establish the tenant-aware database session.
+7. Execute the application use case.
+8. Apply tenant-scoped database operations and ownership validation.
+9. Record relevant audit information where supported.
+10. Return only authorized data.
 
 If any validation fails, the request must be rejected before business data is accessed.
 
@@ -209,7 +229,7 @@ flowchart TD
     A[Incoming Request] --> B[Authenticate User]
     B --> C[Resolve Requested Tenant]
     C --> D[Validate Tenant Membership]
-    D --> E{Membership Active?}
+    D --> E{Membership Exists?}
     E -->|No| F[Reject Request]
     E -->|Yes| G[Load Permissions]
     G --> H{Permission Granted?}
@@ -236,6 +256,10 @@ Every tenant-owned table must contain:
 The `tenant_id` column must be non-null for tenant-owned records.
 
 The application must never create a tenant-owned record without a validated tenant context.
+
+The current implementation uses the TenantScoped model mixin to provide tenant ownership fields to tenant-owned entities.
+
+The backend uses TenantSession to enforce tenant context during ORM operations. Tenant ownership is assigned or validated through the ORM unit-of-work lifecycle, preventing tenant users from creating or modifying records belonging to another tenant.
 
 ### 6.2 Tenant-Scoped Queries
 
@@ -268,6 +292,12 @@ Tenant filtering must not depend on individual developers remembering to add con
 
 Repository and service patterns should centralize these protections.
 
+The current TenantSession implementation applies SQLAlchemy with_loader_criteria filters to tenant-scoped ORM queries, including aliases. It also validates tenant ownership during flush operations.
+
+Tenant sessions reject operations without a valid tenant context, restrict unsupported Core/text statement paths, and prevent bulk INSERT operations through the tenant session.
+
+These controls reduce reliance on developers manually adding tenant filters to every repository query. They do not replace service-level validation, permission checks, or database constraints.
+
 ### 6.3 Composite Unique Constraints
 
 Business identifiers that must be unique within a company should use tenant-scoped constraints.
@@ -281,6 +311,8 @@ UNIQUE (tenant_id, email)
 This allows different companies to register customers with the same email address when appropriate, while preventing duplicate records within the same tenant according to the chosen business rules.
 
 Global uniqueness should only be used when there is a specific platform-level requirement.
+
+Composite unique constraints and tenant-aware foreign keys are implemented for relevant domain relationships. The exact constraints must be verified against the SQLAlchemy models and Alembic migrations rather than assumed from conceptual examples.
 
 ### 6.4 Tenant-Scoped Foreign Keys
 
@@ -300,6 +332,14 @@ on the referenced table, combined with a composite foreign key:
 FOREIGN KEY (tenant_id, customer_id)
 REFERENCES customers (tenant_id, id)
 ```
+
+- Menu and menu-item relationships.
+- Workforce and event-assignment relationships.
+- Payment and expense relationships with their tenant-owned business records.
+
+Composite foreign keys are applied where defined by the current models. Not every conceptual relationship in this document should be interpreted as an implemented database constraint.
+
+Financial records associated with events and other tenant-owned entities.
 
 This adds database-level protection against cross-tenant relationships, even if an application-level validation is accidentally missed.
 
@@ -326,7 +366,7 @@ This is particularly important when using connection pools, because database con
 
 The implementation must guarantee that tenant context cannot leak between transactions.
 
-**Status:** RLS adoption remains an open technical decision.
+**Status:** PostgreSQL RLS is not enabled. Current tenant isolation relies on application-level controls, tenant-aware sessions, authorization, ORM filtering, and database constraints.
 
 ## 8. Application Layer Responsibilities
 
@@ -342,12 +382,21 @@ The following rules apply:
 - Database relationships must preserve tenant ownership.
 - Business operations must not accept arbitrary tenant ownership from untrusted payloads.
 - Background tasks must receive an explicit tenant context.
+- Tenant-aware database access must use TenantSession.
+- Tenant context must be established through validated backend dependencies.
+- Platform database access must use an explicitly controlled platform-access session.
+- Business services must not receive unrestricted platform-level database access.
+- Tenant ownership must be assigned from the validated context rather than trusted request payloads.
 
 A tenant identifier provided in a creation payload must never override the authenticated request's tenant context.
+
+The tenant database session implementation is located in app.db.tenant_session. The shared engine and base database configuration remain in their respective database modules.
 
 ## 9. Background Jobs and Asynchronous Operations
 
 Background jobs must preserve tenant isolation.
+
+The following requirements define the expected tenant isolation behavior for future and existing asynchronous operations. A complete tenant-aware background job infrastructure is not yet part of the current implementation.
 
 Examples include:
 
@@ -372,6 +421,8 @@ Jobs must not rely on a previously active web request or an implicit global tena
 ## 10. File Storage Isolation
 
 Uploaded files must also respect tenant ownership.
+
+Tenant-aware storage paths are an architectural requirement for future document and attachment storage. A production object storage provider and complete tenant-scoped file access workflow have not yet been implemented.
 
 Examples:
 
@@ -404,6 +455,10 @@ Knowing or guessing a file URL or storage key must not grant access to the file.
 ## 11. Cache and Reporting Isolation
 
 Caches and reporting mechanisms must preserve tenant boundaries.
+
+- Financial summaries and reporting capabilities exist in the current application.
+- Platform-wide analytics and a dedicated tenant-aware distributed cache are not established production capabilities.
+- Any future cache implementation must include tenant identity in tenant-specific keys.
 
 ### 11.1 Cache Keys
 
@@ -473,6 +528,10 @@ Platform administration does not automatically grant access to tenant business i
 
 A Platform Administrator must have an explicit tenant membership to access that tenant's operational resources.
 
+Platform authentication and authorization use dedicated backend dependencies and a separate session context. Platform administrator privileges do not automatically establish a tenant context.
+
+Tenant business operations must continue to use a validated tenant membership and tenant-aware database session, even when the global user also has platform administrator privileges.
+
 ### 12.4 Global User and Membership Lifecycle
 
 A global User can belong to multiple tenants through Membership records.
@@ -519,6 +578,8 @@ Platform Administrators can create tenants, retrieve and update tenant informati
 
 Suspension prevents normal tenant authentication and protected tenant access.
 
+Tenant suspension is enforced by backend authentication and tenant-access validation. It does not imply deletion or automatic deactivation of associated global user accounts.
+
 Tenant suspension does not:
 
 - Delete tenant data.
@@ -539,7 +600,7 @@ The initial process should:
 2. Create or associate the initial owner user.
 3. Create the initial tenant membership.
 4. Assign the initial administrator role.
-5. Initialize default tenant settings.
+5. Initialize the tenant's default operational settings where supported.
 6. Initialize supported language and timezone preferences.
 7. Initialize the default currency as EUR.
 8. Record the tenant creation event.
@@ -555,6 +616,8 @@ The initial tenant settings should use:
 - Default currency: EUR.
 
 These values are defaults and must remain configurable by each tenant.
+
+The current platform bootstrap process supports tenant creation, initial user association, membership creation, and initial Owner role assignment. Complete tenant onboarding, self-service registration, and configurable tenant-specific settings remain subject to further development.
 
 ## 15. Performance and Scalability
 
@@ -593,6 +656,18 @@ The system should be designed so that increasing the number of tenants does not 
 | Background job processes the wrong tenant | Explicit tenant context and validation |
 | Platform support user accesses business data without authorization | Restricted, audited support access |
 
+| Threat	Mitigation |
+|---|---|
+| User accesses another tenant's record by changing an ID | TenantSession ORM filtering and backend authorization |
+| User submits another tenant's ID in a payload | Tenant ownership assignment and validation during ORM flush |
+| Cross-tenant foreign key relationship | Composite tenant-aware database constraints |
+| Missing tenant filter in a query | Centralized ORM filtering and tenant-scoped sessions |
+| Platform access accidentally used for tenant operations | Separate platform and tenant database access paths |
+| Tenant suspension bypass | Backend tenant-access validation |
+| Cache returns another tenant's data | Tenant-aware cache keys when caching is implemented |
+| File URL exposes another tenant's document | Backend authorization and tenant-aware storage when implemented |
+| Background job processes the wrong tenant | Explicit tenant context and validation when implemented |
+
 ## 17. Testing Requirements
 
 Tenant isolation is a critical security requirement and must have dedicated automated tests.
@@ -606,6 +681,10 @@ The test suite must verify at least:
 - Tenant A cannot delete Tenant B's quotations.
 - Tenant A cannot access Tenant B's financial records.
 - Tenant A cannot access Tenant B's documents.
+- Tenant-scoped ORM queries automatically filter records by the current tenant.
+- Tenant sessions reject operations without a valid tenant context.
+- Tenant users cannot assign or modify another tenant's ownership.
+- Platform access does not automatically grant tenant business-data access.
 
 ### 17.2 Relationships
 
@@ -630,6 +709,8 @@ The test suite must verify at least:
 
 Tenant isolation tests must be included in the continuous integration pipeline.
 
+Automated tenant isolation and authorization tests are included in the backend test suite. The current application-level isolation mechanisms are tested through tenant-scoped database operations and cross-tenant access scenarios.
+
 ## 18. Migration and Future Considerations
 
 The shared-schema architecture is the initial strategy for CaterFlow.
@@ -647,21 +728,28 @@ The application should avoid unnecessary dependencies on the shared-schema imple
 
 However, the MVP must prioritize a secure and maintainable shared-schema implementation rather than prematurely supporting multiple isolation strategies.
 
+The current implementation prioritizes application-level tenant isolation within a shared PostgreSQL schema. Any future transition to dedicated databases or schemas must preserve the existing ownership and authorization rules.
 
 ## 19. Open Decisions
 
 The following decisions remain open or deferred:
 
 | Decision | Status |
-|---|---|
-| Support users belonging to multiple tenants | Implemented |
-| Global user identity and shared credentials | Implemented |
-| Separate platform and tenant authentication contexts | Implemented |
-| Platform Administrator privilege management | Implemented |
-| Platform tenant management | Implemented |
-| Tenant membership assignment and removal by Platform Admin | Implemented |
-| Tenant selection and switching experience | Further frontend work required |
+| --- | --- |
+| Shared database and schema | Implemented |
+| Global user identity | Implemented |
+| Multiple tenant memberships | Implemented |
+| Tenant-aware database sessions | Implemented |
+| ORM-level tenant filtering | Implemented |
+| Tenant ownership validation | Implemented |
+| Tenant-aware composite constraints | Implemented where defined by models |
+| Separate platform and tenant access contexts | Implemented |
+| Tenant selection during login | Implemented |
+| Complete in-app tenant switching experience | Further frontend work required |
 | PostgreSQL RLS adoption | Deferred |
+| Tenant-aware distributed cache | Future consideration |
+| Tenant-aware background job infrastructure | Future consideration |
+| Production object storage isolation | Future consideration |
 | Platform support access workflow | Open |
 | Tenant archival and permanent deletion | Open |
 | User invitation and self-service membership lifecycle | Deferred |
@@ -685,6 +773,10 @@ The following principles are mandatory:
 8. Financial and audit records must be preserved according to applicable retention rules.
 9. Tenant isolation must be verified through automated tests.
 10. Security must be enforced at multiple layers rather than depending on a single mechanism.
+11. Tenant-scoped ORM operations must use the validated tenant-aware database session.
+12. Platform-level database access must remain explicitly controlled and separate from tenant operations.
+13. Tenant ownership must be validated during persistence, not only during request validation.
+14. RLS must not be assumed to provide protection while it remains deferred.
 
 ---
 

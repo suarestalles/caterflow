@@ -1,22 +1,27 @@
 CaterFlow — System Architecture
-Version: 0.2
-Status: Implementation-aligned architecture; backend core in development
+Version: 0.3
+Status: Implementation-aligned architecture; backend and tenant-facing application implemented, production deployment pending
 Architecture Style: Modular Monolith
 Deployment Model: Cloud SaaS (target architecture)
 Initial Market: Spain
-Last updated: November 27, 2026
+Last updated: December 4, 2026
 
 ## 1. Architecture Overview
 CaterFlow uses a modular monolith as its target and current backend architecture. The backend is a single FastAPI application organized into business modules and shared infrastructure. The application uses PostgreSQL through SQLAlchemy and exposes versioned REST endpoints.
 
-The intended product architecture consists of:
-- A web frontend, planned with Next.js, React and TypeScript.
+The current product architecture consists of:
+- A web frontend built with Next.js, React and TypeScript.
 - A centralized backend API built with FastAPI.
+- A Next.js Backend-for-Frontend (BFF) layer using Route Handlers.
 - A shared PostgreSQL database and schema for all tenants.
-- An application-level tenant isolation mechanism.
+- Application-level tenant isolation enforced through tenant-aware sessions, authorization and database constraints.
 - Alembic-managed database migrations.
-- A storage abstraction for future file-based features.
-The backend foundation and several core business modules have been implemented. The complete frontend, remaining operational and financial modules, document generation, and production deployment are still pending. This document distinguishes the implemented architecture from planned components.
+- A modular backend organized around business domains and shared infrastructure.
+- A storage abstraction planned for file-based features.
+
+The backend foundation and core business modules are implemented, including identity and access management, tenants, clients, catalog, menus, quotations, events, workforce, payments, expenses and financial capabilities.
+
+The tenant-facing application provides interfaces for the implemented business modules. Formal quotation approval and conversion, complete financial reconciliation, unified audit coverage, document generation, production infrastructure and end-to-end release validation remain incomplete.
 
 The architecture prioritizes:
 - Maintainability and clear module boundaries.
@@ -31,7 +36,7 @@ Microservices are not required for the MVP.
 ## 2. Technology Stack
 ### 2.1 Frontend
 
-Status: Implemented foundation and Platform Admin application; tenant application is under development.
+Status: Frontend foundation, Platform Admin application and core tenant-facing application implemented.
 
 Technology | Responsibility | Status
 ---|---|---
@@ -55,7 +60,18 @@ The Platform Admin application currently supports:
 - Platform administrator privilege management.
 - Assignment and removal of user memberships across tenants.
 
-The tenant-facing application and its remaining business modules are being developed incrementally.
+The tenant-facing application provides interfaces for the current customer, catalog, menu, quotation, event, workforce and financial management modules. Additional workflows and production validation remain under development.
+
+The tenant-facing application currently supports:
+- Customer management.
+- Product, service and category management.
+- Menu and menu-item management.
+- Quotation creation, listing, detail, draft editing, duplication and status management.
+- Event management and status transitions.
+- Workforce records and event assignments.
+- Payment and installment management.
+- Event expense management.
+- Event financial summaries and financial overview capabilities.
 
 The frontend must communicate with the backend through the documented API and must never access PostgreSQL directly.
 
@@ -78,8 +94,13 @@ The backend is responsible for:
 - Request validation and response serialization.
 - Financial calculations using decimal arithmetic.
 - Database transactions and persistence.
-- The current customer, event, catalog and quotation workflows.
-Document generation, file storage coordination, centralized audit logging and external service integrations are planned responsibilities, not completed capabilities.
+- Customer, catalog, menu, quotation and event workflows.
+- Workforce management and event assignments.
+- Payment, installment and expense management.
+- Financial summaries, reporting capabilities and controlled financial adjustments.
+- Permission enforcement and tenant-scoped data access.
+
+Document generation, production file storage, complete centralized audit coverage and external service integrations remain planned or incomplete capabilities.
 
 ### 2.3 Database
 PostgreSQL is the primary relational database. The current development environment uses PostgreSQL 17, with the database run through Docker.
@@ -94,13 +115,14 @@ The architecture uses:
 Separate databases or PostgreSQL schemas per tenant are outside the current MVP architecture.
 
 ### 2.4 File Storage
-A storage abstraction is part of the target architecture, but a production storage adapter is not yet implemented.
+A storage abstraction is part of the target architecture, but a production storage adapter is not yet implemented. The current expense and financial modules do not imply that receipt attachments or a production object-storage integration are available. File storage must be implemented independently and integrated through the storage abstraction.
 
 Future file categories may include:
 - Company logos.
 - Generated quotation PDFs.
 - Event attachments.
 - Expense receipts.
+
 Local storage may be used during development when file features are introduced. Production storage should use a managed object storage provider behind an application-level interface. Business modules must not depend directly on a specific provider.
 
 ### 2.5 Infrastructure
@@ -120,7 +142,7 @@ Cloud providers, production topology and CI/CD provider remain to be selected an
 ## 3. High-Level System Components
 ### 3.1 Web Application
 
-Status: Frontend foundation and Platform Admin application implemented; tenant-facing application under development.
+Status: Frontend foundation, Platform Admin application and core tenant-facing application implemented.
 
 The frontend is responsible for:
 - Rendering application pages and navigation.
@@ -132,7 +154,7 @@ The frontend is responsible for:
 - Applying language and locale preferences.
 - Providing separate application areas for Platform Admin and tenant users.
 
-The frontend must not be trusted to enforce security, tenant isolation or business rules. Critical validation must remain in the backend.
+The tenant-facing application provides interfaces for the implemented business modules. Additional workflows, complete end-to-end testing and production release validation remain under development.
 
 ### 3.2 REST API
 Status: Implemented for the current backend modules.
@@ -146,7 +168,8 @@ The API layer is responsible for:
 - Calling the relevant service operation.
 - Translating business exceptions into appropriate HTTP responses.
 - Serializing responses through Pydantic schemas.
-Current business endpoint groups include authentication, tenant/platform operations, clients, events, products, product categories and quotes. The exact route inventory is defined by the routers and endpoint modules in the codebase.
+
+Current business endpoint groups include authentication, tenant and platform administration, clients, events, products, product categories, menus, quotations, workforce, payments, expenses and financial operations. The exact route inventory is defined by the routers and endpoint modules in the codebase.
 
 ### 3.3 Application and Business Logic
 Status: Implemented through service modules for the current business domains.
@@ -169,7 +192,7 @@ The current separation is:
 - Database infrastructure: engine/session configuration and tenant-aware sessions.
 Repositories generally flush changes but do not commit. Services own the transaction boundary for their use cases and commit or roll back as appropriate.
 
-4. Modular Backend Architecture
+## 4. Modular Backend Architecture
 The backend is organized as a modular monolith under backend/app/, with shared modules for API, core configuration/security, database infrastructure, models, schemas, repositories and services.
 
 ### 4.1 Identity and Access Module
@@ -197,7 +220,7 @@ Password recovery, email verification and invitation workflows remain future cap
 
 ### 4.2 Tenants Module
 
-Status: Tenant management and membership foundation implemented; company configuration remains pending.
+Status: Tenant management and membership foundation implemented; company configuration remains pending. The tenant-facing login flow supports tenant selection when a user has multiple authorized memberships. A complete tenant-switching and company-onboarding experience remains pending.
 
 Implemented responsibilities include:
 - Tenant records.
@@ -213,14 +236,14 @@ Suspended tenants cannot use the tenant application through the normal authentic
 Company profile settings, branding, tenant-level currency/language/timezone configuration and invitation workflows remain future capabilities.
 
 ### 4.3 Clients Module
-Status: Backend CRUD implemented.
+Status: Backend and tenant-facing application implemented.
 
-The codebase uses the domain term Client and the database table clients (rather than the conceptual name customers). The module supports tenant-scoped customer records, retrieval, listing, updates and logical archiving, with contact/address information and validation.
+The codebase uses the domain term Client and the database table clients. The module supports tenant-scoped customer records, creation, retrieval, listing, searching, updating, logical archiving and restoration, with contact/address information and validation.
 
 ### 4.4 Events Module
-Status: Backend CRUD and lifecycle rules implemented; commercial conversion workflow pending.
+Status: Backend and tenant-facing application implemented; formal quotation conversion and complete financial closure pending.
 
-The current Event model is associated with a Client through a tenant-scoped relationship. Implemented capabilities include event creation, listing, retrieval, updating and cancellation, together with status validation.
+The Event model is associated with a Client through a tenant-scoped relationship. Implemented capabilities include event creation, listing, retrieval, updating, cancellation and status validation.
 
 Current event statuses are:
 - draft
@@ -228,10 +251,13 @@ Current event statuses are:
 - in_progress
 - completed
 - cancelled
-Creating an event directly from an approved quotation, event staffing, workforce planning, calendar UI and full event closure workflow are not yet implemented.
+
+The tenant-facing event detail interface provides access to client information, associated quotation information where applicable, workforce assignments, financial summaries, payments and expenses.
+
+Creating an event through formal conversion of an approved quotation, advanced operational planning and complete financial closure remain incomplete.
 
 ### 4.5 Products and Services Catalog Module
-Status: Backend CRUD implemented.
+Status: Backend and tenant-facing application implemented.
 
 The catalog uses one Product model for both physical products and services, differentiated by the type field. It includes:
 - Product/service categories with optional parent-child hierarchy.
@@ -242,10 +268,13 @@ The catalog uses one Product model for both physical products and services, diff
 - Sale and cost prices represented using numeric decimal columns.
 - Active/inactive state and logical archiving.
 - Tenant-scoped queries and authorization permissions.
-Menu packages, menu composition, recipe management, ingredient costing and inventory are not implemented in this module.
+
+The tenant-facing application supports catalog and category management.
+
+Menu management is implemented separately. Ingredient-level recipes, ingredient costing and inventory are not implemented.
 
 ### 4.6 Quotations Module
-Status: Core backend quotation workflow implemented; version approval and document generation pending.
+Status: Backend and tenant-facing application implemented; approval, versioning, conversion and document generation pending.
 
 The current Quote and QuoteItem models support:
 - Tenant-scoped quote creation and retrieval.
@@ -257,34 +286,63 @@ The current Quote and QuoteItem models support:
 - Discounts and tax amounts.
 - Optional catalog product/service association through QuoteItem.product_id.
 - Snapshot preservation of item name, description, unit and negotiated unit price.
+
 When a catalog item is selected, the service resolves the current catalog data and stores a snapshot in the quote item. A manually supplied unit price can override the catalog sale price. Historical quote item values are not recalculated when the catalog later changes.
 
-The current quote status set includes draft, sent, accepted, rejected, expired and cancelled. The existence of a status value does not mean that its complete workflow exists. In particular, quotation versioning, approval recording, customer approval evidence, conversion into events and PDF generation remain pending.
+The tenant-facing application provides quotation listing, creation, detail, draft editing, duplication and status management.
+
+The current quote status set includes draft, sent, accepted, rejected, expired and cancelled. The existence of a status value does not mean that its complete workflow exists. In particular, immutable quotation versioning, formal approval recording, customer approval evidence, conversion into events and PDF generation remain pending.
 
 ### 4.7 Workforce Module
-Status: Planned.
+Status: Backend and tenant-facing administrative application implemented; employee self-service pending.
 
-Future responsibilities include fixed employee and freelancer records, event assignments, working-hour records, compensation configuration and compensation snapshots. No complete workforce business module is currently implemented.
+The workforce module supports fixed employee and freelancer records, compensation information and event assignments.
+
+Implemented capabilities include:
+- Workforce registration and management.
+- Fixed employee and freelancer types.
+- Compensation defaults.
+- Hourly and fixed-per-event compensation information.
+- Event workforce assignments.
+- Assignment-level compensation overrides.
+
+Dedicated employee and freelancer login experiences, employee self-service, advanced scheduling and complete working-hour approval workflows remain incomplete.
 
 ### 4.8 Payments Module
-Status: Planned.
+Status: Backend and tenant-facing application implemented; advanced financial workflows pending.
 
-Future responsibilities include payment schedules, installments, payment registration, partial payments, outstanding balances, reversals and refunds. These capabilities are not currently implemented.
+The financial module supports payment installments, payment registration and payment tracking associated with event financial management.
+
+The tenant-facing application provides payment and installment management capabilities.
+
+Integrated payment processing, refunds, advanced reversals and complete financial reconciliation remain incomplete.
 
 ### 4.9 Expenses Module
-Status: Planned.
+Status: Backend and tenant-facing application implemented; receipt storage and advanced correction workflows pending.
 
-Future responsibilities include event expense records, categories, receipts, corrections and expense history. This module is not currently implemented.
+The expense module supports event-related expense records, expense categories and financial information associated with events.
+
+The tenant-facing application provides expense management capabilities.
+
+Receipt attachments, production document storage and complete historical correction workflows remain incomplete.
 
 ### 4.10 Reporting Module
-Status: Planned.
 
-Future responsibilities include operational dashboards, quotation metrics, payment indicators, expense summaries and event financial results. No reporting/dashboard module is currently implemented.
+Status: Partially implemented.
+
+Financial overview and event financial summary capabilities are available in the backend and tenant-facing application.
+
+Current capabilities provide access to financial information based on available payments, expenses and event data.
+
+Additional operational indicators, advanced financial reporting and a dedicated indicator for quotations approaching expiration remain planned.
 
 ### 4.11 Audit Module
-Status: Planned.
 
-A centralized, append-oriented audit log for important business operations is part of the target architecture but is not yet implemented as a complete module.
+Status: Partially implemented.
+
+Financial audit records and controlled financial adjustment capabilities are implemented for applicable operations.
+
+A unified audit system covering all relevant commercial, operational, administrative and financial actions remains incomplete.
 
 ### 4.12 Storage and Document Module
 Status: Planned.
@@ -303,6 +361,7 @@ A typical protected request follows this sequence:
 8. Tenant-aware SQLAlchemy sessions scope ORM access to the active tenant.
 9. The service commits the transaction or rolls it back on failure.
 10. The endpoint returns a schema-validated response or maps a known service exception to an HTTP error.
+
 A tenant identifier supplied in an untrusted request payload must never be used as proof of authorization or record ownership. Tenant ownership is derived from the validated authenticated context.
 
 ## 6. Multi-Tenant Architecture
@@ -318,6 +377,7 @@ The current isolation approach uses:
 - Composite foreign keys for relationships where both records must belong to the same tenant.
 - Service-level authorization and validation.
 - Automated tenant isolation tests.
+
 Composite tenant-aware relationships are used where appropriate, including relationships between Events and Clients, Products and Product Categories, Quotes and Clients/Events, and Quote Items and their parent Quote or associated Product.
 
 PostgreSQL Row-Level Security (RLS) is explicitly postponed. It must not be described as enabled or relied upon by the current application. The current security boundary is implemented by backend application logic, tenant-aware sessions and database constraints.
@@ -353,11 +413,15 @@ Implemented resource groups include:
 - Platform tenant administration.
 - Platform user administration.
 - Platform membership administration.
-- /clients
-- /events
-- /products
-- /product-categories
-- /quotes
+- Clients.
+- Events.
+- Products and product categories.
+- Menus.
+- Quotations.
+- Workforce.
+- Payments and installments.
+- Expenses.
+- Financial overview and related financial operations.
 
 The exact route inventory is defined by the routers and endpoint modules in the codebase.
 
@@ -365,7 +429,7 @@ Other resource groups in the initial product concept, such as expenses, reportin
 
 ### 9. Frontend Architecture
 
-Status: Frontend foundation and Platform Admin application implemented; tenant-facing application under development.
+Status: Frontend foundation, Platform Admin application and core tenant-facing application implemented.
 
 The frontend is built with Next.js, React and TypeScript.
 
@@ -377,31 +441,37 @@ The application separates:
 - Shared UI components and utilities.
 - API client and server-side authentication utilities.
 
-The tenant application is being developed incrementally around the business modules exposed by the backend.
+The tenant-facing application provides interfaces for the current customer, catalog, menu, quotation, event, workforce and financial management modules. Remaining work includes advanced business workflows, complete tenant-switching UX, end-to-end browser validation and production release preparation.
 
 The frontend must not connect directly to PostgreSQL or reproduce backend authorization as its only security control.
 
 ## 10. Internationalization
-Status: Product requirement; full application implementation pending.
+Status: Initial frontend internationalization infrastructure implemented; complete localization pending.
 
 The product scope identifies Portuguese, Spanish and English as target languages. Internationalization must eventually cover interface messages, validation messages, dates, times, numbers, monetary values and generated documents.
 
-The initial market is Spain. EUR is the initial default currency and Europe/Madrid is the default timezone. Tenant-specific currency, language and timezone configuration is part of the planned company settings capability and must not be represented as fully implemented unless verified in the application.
+The frontend uses next-intl with Portuguese, Spanish and English locale routing and translation infrastructure. Complete translation coverage, consistent locale-aware formatting across all screens and multilingual document generation remain incomplete.
+
+The initial market is Spain. EUR is the initial business currency and Europe/Madrid is the initial event presentation timezone. Tenant-specific currency, language and timezone configuration is part of the planned company settings capability and must not be represented as fully implemented.
 
 ## 11. Financial Architecture
-Status: Monetary foundations implemented in Quotes; broader financial modules planned.
+Status: Monetary foundations, workforce, payment, expense and financial overview capabilities implemented; complete reconciliation pending.
 
 The current quotation implementation uses Python Decimal and PostgreSQL NUMERIC columns for monetary values. Quote item totals and quote totals are calculated in the backend, with explicit two-decimal rounding.
 
 Catalog sale and cost prices also use numeric decimal columns. A quotation item stores its own item description, unit and unit price, preserving a commercial snapshot independent of later catalog changes.
 
-The broader financial architecture must eventually preserve:
-- Approved quotation snapshots.
-- Payment schedule and installment snapshots.
-- Payment transaction history.
-- Employee compensation snapshots.
-- Actual expense records.
-Payments, installments, expenses and financial reporting are not yet implemented. The architecture must distinguish commercial value, cash received, outstanding balance, estimated costs and actual expenses when those modules are introduced.
+The financial architecture must preserve:
+- Quotation item commercial snapshots.
+- Workforce assignment and compensation information.
+- Payment and installment records.
+- Expense records associated with events.
+- Financial adjustment justifications and audit information where required.
+- The distinction between operational completion and financial settlement.
+
+The current application provides payment, expense and event financial summary capabilities. Complete reconciliation, advanced payment correction and refund workflows, financial closure and comprehensive historical audit coverage remain incomplete.
+
+The architecture must distinguish commercial value, cash received, outstanding balance, recorded expenses and estimated or actual financial results. These values must not be presented as certified accounting or tax results.
 
 ## 12. Document Generation
 Status: Planned.
@@ -414,20 +484,31 @@ Quotation PDF generation is not currently implemented. When introduced, the back
 - Preserve the commercial information represented by the document.
 - Store generated files through the storage abstraction.
 - Enforce tenant-scoped access to generated documents.
+
 Document generation must not modify the underlying quotation or its historical item snapshots.
 
 ## 13. Transaction Management
 Critical business operations use database transactions. Current services generally perform their writes through repositories, flush changes and commit at the service boundary; exceptions trigger rollback.
 
-Implemented transactional use cases include current client, event, product/category and quotation operations.
+Implemented transactional use cases include:
+- Client creation, updates, archiving and restoration.
+- Event creation, updates and status transitions.
+- Product and category management.
+- Menu and menu-item management.
+- Quotation creation, draft updates, duplication and sending.
+- Workforce management and event assignments.
+- Payment and installment operations.
+- Expense registration and management.
+- Applicable financial adjustment operations.
 
 Future multi-record workflows will also require transactional handling, including:
-- Recording quotation approval and its approved snapshot.
+- Recording formal quotation approval and its approved snapshot.
 - Converting an approved quotation into an event.
-- Generating payment schedules and installments.
+- Implementing complete financial reconciliation and controlled financial closure.
 - Registering payments and updating derived balances.
 - Recording expenses.
 - Replacing employee assignments while preserving history.
+
 Operations involving external services will require explicit retry, idempotency and failure-handling strategies when those integrations are introduced.
 
 ## 14. Error Handling and Observability
@@ -440,25 +521,33 @@ The target production architecture should include:
 - Error monitoring.
 - Operational metrics.
 - Alerts for critical failures.
+
 A complete production observability stack is not yet deployed.
 
 ## 15. Testing Strategy
-Status: Backend automated tests implemented across current modules.
+Status: Backend automated tests implemented across current business modules.
 
 The backend test suite includes tests for:
 - Authentication and security behavior.
 - Tenant authentication and tenant-scoped sessions.
 - Permissions and RBAC.
+- Platform administration, users and memberships.
 - Client repositories, services and API endpoints.
 - Event repositories, services and API endpoints.
 - Product and category repositories, services and API endpoints.
+- Menu and menu-item operations.
 - Quote repositories, services and API endpoints.
+- Workforce records and event assignments.
+- Payment and installment operations.
+- Expense management.
+- Financial overview, summaries and controlled adjustments.
 - Tenant isolation and relevant database constraints.
+
 The current test database is separate from the development database and is guarded by a database-name check. The test fixture currently rebuilds its schema from SQLAlchemy metadata using drop_all() and create_all() after that guard. This is test-only behavior; it is not part of application startup or production deployment.
 
 Production and shared development schema changes must be applied through Alembic migrations. Improving the test fixture to apply Alembic migrations is a future testing-infrastructure improvement, not a reason to run destructive schema operations in application startup.
 
-Frontend component, feature and end-to-end tests remain pending with the frontend implementation.
+Frontend linting, TypeScript validation and production builds are part of the current development validation process. Comprehensive frontend component, feature and browser end-to-end test coverage remains incomplete.
 
 Detailed testing standards are documented in TESTING.md.
 
@@ -475,9 +564,14 @@ The target production architecture includes:
 - Controlled Alembic migration execution.
 - Automated backups and tested restoration.
 - Application monitoring and logging.
+
 The API process must not call Base.metadata.drop_all() or Base.metadata.create_all() as part of application startup. Production schema changes are managed through reviewed Alembic migrations. Test-only fixture code must remain isolated from the production application.
 
 Detailed infrastructure decisions belong in DEPLOYMENT.md.
+
+The current Docker Compose configuration is intended for local development and database services. It must not be treated as a complete production deployment topology.
+
+Production deployment, CI/CD automation, provider selection, production secrets management and operational recovery procedures remain pending.
 
 ## 17. Scalability Strategy
 The initial system remains a modular monolith. Future scaling options may include:
@@ -488,6 +582,7 @@ The initial system remains a modular monolith. Future scaling options may includ
 - Background task processing.
 - Separate worker processes.
 - Dedicated reporting infrastructure.
+
 These capabilities should be introduced only when justified by real workload or product requirements. Microservices, message brokers and distributed infrastructure are not part of the current MVP architecture.
 
 ## 18. Architecture Principles
@@ -504,7 +599,12 @@ The following principles guide implementation:
 10. Automated tests must cover critical business rules and tenant isolation.
 11. External infrastructure must be accessed through abstractions where appropriate.
 12. Complexity should only be introduced when justified by product requirements or actual workload.
-19. Open Technical Decisions
+13. Tenant-facing interfaces must use the backend as the source of truth for business rules and authorization.
+14. Operational event completion and financial settlement must remain independent.
+15. Financial corrections after event completion must follow permission, justification and audit requirements.
+16. Implemented modules must not be confused with complete end-to-end business workflows.
+
+## 19. Open Technical Decisions
 
 The following decisions remain open or require further validation:
 1. Production cloud hosting provider and topology.
@@ -519,5 +619,16 @@ The following decisions remain open or require further validation:
 10. Production monitoring and error-tracking provider.
 11. Full tenant company-settings model and configuration interface.
 12. Migration-based setup for the automated test database.
+13. Unified audit event coverage and retention strategy.
+14. Expense receipt storage provider and attachment lifecycle.
+15. Frontend component and browser end-to-end testing strategy.
+16. Complete tenant-switching and company onboarding experience.
+17. Additional financial reconciliation and controlled closure requirements.
 
-Document status: Updated to reflect the implemented backend architecture and the remaining planned components. The modular monolith and shared-schema SaaS architecture remain the target. Implementation status must be reviewed as additional modules are completed.
+Document status: Updated to reflect the backend and tenant-facing application architecture as of December 4, 2026.
+
+CaterFlow currently follows a modular monolith architecture with a shared PostgreSQL schema, application-level tenant isolation, a FastAPI backend and a Next.js frontend using a Backend-for-Frontend layer.
+
+Core customer, catalog, menu, quotation, event, workforce and financial management capabilities are implemented. Formal quotation approval and conversion, complete financial reconciliation, unified audit coverage, document generation and production deployment remain incomplete.
+
+The architecture must continue to reflect the actual implementation rather than treating planned capabilities as delivered functionality.

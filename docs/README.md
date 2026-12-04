@@ -1,9 +1,9 @@
 CaterFlow Documentation
 Project: CaterFlow
 Document: Documentation Index
-Version: 0.2
+Version: 0.3
 Status: Implementation-aligned documentation index
-Last updated: November 2026
+Last updated: December 2026
 
 Welcome to the technical and product documentation for CaterFlow.
 
@@ -129,9 +129,10 @@ Important architecture status
 - PostgreSQL Row-Level Security (RLS) is deferred. Current tenant isolation is enforced at the application/backend level; RLS must not be described as enabled.
 - Production object storage, deployment provider, and production infrastructure remain subject to the deployment plan.
 - The application is being developed as a modular monolith. Microservices are not part of the initial architecture.
-- The backend currently includes authentication, global user identity, tenant membership, RBAC, platform administration, Clients, Events, Products and Product Categories, Quotes, Workforce and Payments.
-- Expenses and financial reporting remain pending.
-- The frontend includes the Platform Admin application. The tenant-facing business application is still under development.
+- The backend includes authentication, global user identity, tenant membership, RBAC, platform administration, Clients, Products and Product Categories, Menus, Quotes, Events, Workforce, Payments, Expenses and financial management capabilities.
+- Financial capabilities include payment installments, expense management, employee payments, financial summaries, reports and controlled financial adjustments.
+- The frontend includes the Platform Admin application and tenant-facing interfaces for the core business modules, including clients, catalog, menus, quotations, events, workforce and financial operations.
+- The application has progressed beyond the initial backend foundation. The remaining work is focused on end-to-end workflow validation, business-rule hardening, production safeguards and deployment.
 
 ## 7. Documentation Standards
 
@@ -174,7 +175,7 @@ Products and product categories	[BUSINESS_RULES.md](product/BUSINESS_RULES.md), 
 Quotes and quote items	[BUSINESS_RULES.md](product/BUSINESS_RULES.md), [USER_FLOWS.md](product/USER_FLOWS.md), [DATABASE.md](architecture/DATABASE.md)
 Events	[USER_FLOWS.md](product/USER_FLOWS.md), [BUSINESS_RULES.md](product/BUSINESS_RULES.md), [DATABASE.md](architecture/DATABASE.md)
 Workforce	[BUSINESS_RULES.md](product/BUSINESS_RULES.md), [USER_FLOWS.md](product/USER_FLOWS.md)
-Payments and expenses	[BUSINESS_RULES.md](product/BUSINESS_RULES.md), [DATABASE.md](architecture/DATABASE.md)
+Payments, expenses and financial management	[BUSINESS_RULES.md](product/BUSINESS_RULES.md), [DATABASE.md](architecture/DATABASE.md)
 Dashboard and reports	[PRD.md](product/PRD.md), [MVP_SCOPE.md](product/MVP_SCOPE.md)
 File uploads and generated documents	[STORAGE.md](architecture/STORAGE.md), [DEPLOYMENT.md](development/DEPLOYMENT.md)
 API and backend implementation	[ARCHITECTURE.md](architecture/ARCHITECTURE.md), [DEVELOPMENT_GUIDELINES.md](development/DEVELOPMENT_GUIDELINES.md)
@@ -196,33 +197,41 @@ The documentation is the shared reference for product and implementation decisio
 
 The documentation set contains product, architecture, and development specifications. The presence of a specification does not mean that the corresponding module is complete.
 
-The current backend baseline includes:
+The current implementation includes the following backend capabilities:
+
 - Global user identity and authentication.
 - Separate tenant and Platform Admin authentication contexts.
 - Tenant membership and permission-based RBAC.
 - Platform Admin tenant management.
 - Platform Admin global user and membership management.
-- Application-level tenant isolation.
+- Application-level tenant isolation and cross-tenant relationship protection.
 - Clients management.
-- Events management.
-- Products and product categories.
-- Quotes and quote items, including catalog references and commercial snapshots.
-- Workforce management.
-- Payment management.
+- Products, product categories and menus.
+- Quotations, quotation items, commercial snapshots and quotation lifecycle operations.
+- Events management and operational status transitions.
+- Workforce management, including employees, freelancers and event assignments.
+- Payment installments and payment registration.
+- Event expense management.
+- Employee payment management.
+- Financial summaries, reports and controlled financial adjustments.
 - Alembic-managed schema migrations.
-- A dedicated PostgreSQL test database and automated backend tests.
+- Dedicated PostgreSQL test database and automated backend tests.
 
-The frontend currently includes the authentication foundation and the Platform Admin application, including tenant and global user administration.
+The tenant-facing frontend includes interfaces for the main business workflows, alongside the Platform Admin application. The application supports the core operational modules, while additional integration and validation remain necessary before production release.
 
-The following capabilities remain future work or require further implementation:
-- Complete quotation approval, revision/versioning and event-conversion workflows.
-- Complete tenant-facing frontend interfaces.
-- Expenses management.
-- Operational and financial reporting.
-- Complete company configuration and branding.
-- Full localization and document generation.
-- Production storage integration.
-- Production deployment and initial business validation.
+The following capabilities remain pending, incomplete or subject to further validation:
+
+- Complete company settings, tenant branding and configuration.
+- Final end-to-end validation of quotation expiration, approval, event conversion, payments and financial reporting.
+- Complete operational and financial closure workflows, which are deferred for future evolution.
+- Full localization and translation coverage across all application interfaces.
+- Quotation PDF generation and company-branded documents.
+- Production object storage integration.
+- Production infrastructure, deployment, monitoring and backup procedures.
+- Final security, privacy and operational readiness review.
+- Initial business validation with the first catering company.
+
+The backend test suite has reached 666 passing tests in the latest reported validation. This demonstrates substantial automated coverage, but does not replace end-to-end acceptance testing or production readiness checks.
 
 Refer to ROADMAP.md, MVP_SCOPE.md and USER_FLOWS.md for the current status and dependencies.
 

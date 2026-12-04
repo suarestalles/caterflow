@@ -2,9 +2,9 @@
 
 **Project:** CaterFlow  
 **Document:** Development Guidelines  
-**Version:** 0.1  
-**Status:** Initial specification  
-**Last updated:** November 2026
+**Version:** 0.2
+**Status:** Implementation-aligned development standards
+**Last updated:** December 4, 2026
 
 ---
 
@@ -55,6 +55,37 @@ The frontend must never be the only place where a business rule is enforced.
 
 Existing project conventions should be followed unless there is a documented reason to change them.
 
+### 2.7 Tenant Isolation by Design
+
+Every feature that accesses tenant-owned data must preserve
+the authenticated tenant context.
+
+Tenant isolation must be enforced by backend database access,
+ownership validation, and authorization.
+
+Frontend filtering alone is never sufficient.
+
+### 2.8 Consistent Architectural Boundaries
+
+New features must follow the existing project architecture
+rather than introducing alternative patterns without
+a documented technical reason.
+
+### 2.9 Implementation-Aligned Documentation
+
+Code, tests, and documentation must describe the same
+implemented behavior.
+
+Planned capabilities must be clearly distinguished
+from implemented functionality.
+
+### 2.10 Incremental Development
+
+Features should be implemented in small, verifiable steps.
+
+Each step should preserve existing functionality and
+include appropriate validation.
+
 ## 3. Repository Organization
 
 The project will use separate backend and frontend applications.
@@ -63,88 +94,121 @@ The project will use separate backend and frontend applications.
 caterflow/
 ├── backend/
 │   ├── app/
-│   ├── tests/
+│   │   ├── api/
+│   │   ├── core/
+│   │   ├── db/
+│   │   ├── models/
+│   │   ├── repositories/
+│   │   ├── schemas/
+│   │   ├── services/
+│   │   └── main.py
 │   ├── migrations/
-│   ├── pyproject.toml
-│   └── ...
+│   ├── tests/
+│   ├── .env.example
+│   ├── alembic.ini
+│   └── pyproject.toml
 ├── frontend/
 │   ├── src/
+│   │   ├── app/
+│   │   ├── components/
+│   │   ├── i18n/
+│   │   ├── lib/
+│   │   └── ...
 │   ├── public/
-│   ├── package.json
-│   └── ...
+│   └── package.json
 ├── docs/
-├── .github/
+├── .env.example
 ├── docker-compose.yml
 └── README.md
 ```
 
-The exact internal structure may evolve during implementation, but the separation between backend, frontend, and documentation must be preserved.
+The repository separates the backend API, frontend application,
+database migrations, automated tests, and project documentation.
+
+The backend follows a modular monolith with explicit API,
+service, repository, schema, and model responsibilities.
+
+The frontend uses the Next.js App Router and shared components,
+with localized routes managed through next-intl.
+
+The structure may evolve, but new directories and abstractions
+must follow established project conventions.
 
 ## 4. Backend Development Standards
 
 ### 4.1 Technology
 
-The backend will use:
+The backend currently uses:
 
-- Python.
+- Python 3.12+.
 - FastAPI.
-- Pydantic.
+- Pydantic and Pydantic Settings.
 - SQLAlchemy 2.x.
 - Alembic.
-- PostgreSQL.
+- PostgreSQL 17.
 - Pytest.
+- Ruff.
+- Uvicorn.
+- uv for Python dependency and environment management.
 
 ### 4.2 Modular Monolith
 
-The backend must follow a modular monolith architecture.
+The current business capabilities include:
 
-Each business module must own its domain responsibilities and expose clear interfaces to other modules.
+- Identity and Authentication.
+- Platform Administration.
+- Tenants and RBAC.
+- Clients.
+- Products and Categories.
+- Menus.
+- Quotations.
+- Events.
+- Workforce.
+- Payments and Employee Payments.
+- Expenses.
+- Financial Management and Reporting.
+- Financial Audit capabilities.
 
-Initial modules:
+Storage and document generation remain planned capabilities.
 
-- Identity
-- Tenants
-- Customers
-- Catalog
-- Pricing
-- Quotations
-- Events
-- Workforce
-- Payments
-- Expenses
-- Reporting
-- Audit
-- Storage
+Modules must not directly manipulate another module's
+internal implementation.
 
-Modules must not directly manipulate another module's internal implementation.
-
-Cross-module operations should use explicit service interfaces or application use cases.
+Cross-module operations should use explicit service interfaces
+or application use cases.
 
 ### 4.3 Suggested Module Structure
 
 A module may use the following organization:
 
 ```text
-app/
-├── modules/
-│   ├── customers/
-│   │   ├── models/
-│   │   ├── schemas/
-│   │   ├── repositories/
-│   │   ├── services/
-│   │   ├── api/
-│   │   └── exceptions.py
-│   ├── quotations/
-│   └── events/
-├── core/
-├── infrastructure/
-├── api/
-└── main.py
+backend/
+└── app/
+    ├── api/
+    │   └── v1/
+    │       ├── endpoints/
+    │       └── router.py
+    ├── core/
+    ├── db/
+    ├── models/
+    ├── repositories/
+    ├── schemas/
+    ├── services/
+    └── main.py
 ```
 
 Not every module needs every directory.
 
 Directories should only be introduced when they provide a meaningful separation of responsibilities.
+
+The current implementation organizes backend responsibilities
+through shared architectural layers.
+
+New modules should follow this organization and keep
+module-specific responsibilities clear.
+
+Do not introduce a second module organization pattern
+without an architectural decision.
 
 ### 4.4 Layer Responsibilities
 
@@ -183,6 +247,25 @@ Directories should only be introduced when they provide a meaningful separation 
 
 The exact implementation may vary by module, but responsibilities must remain clear.
 
+### Architectural Enforcement
+
+The following rules are mandatory:
+
+- API routers must remain thin.
+- Business logic must not be implemented inside routers.
+- Services coordinate business operations and use cases.
+- Repositories encapsulate database persistence and queries.
+- Schemas define API input and output contracts.
+- Models represent database entities.
+- Database session management belongs to the database layer.
+- Cross-module operations must preserve transaction boundaries.
+
+Imports must remain at the top of Python files.
+
+Avoid local imports inside functions unless there is
+a justified technical reason, such as resolving a circular
+dependency or deferring an optional dependency.
+
 ### 4.5 Python Conventions
 
 - Follow PEP 8.
@@ -197,19 +280,37 @@ The exact implementation may vary by module, but responsibilities must remain cl
 - Avoid mutable default arguments.
 - Use asynchronous functions only where asynchronous I/O is actually required.
 
+Additional project conventions:
+
+- Use Ruff for linting.
+- Follow the configured Ruff import sorting rules.
+- Keep imports grouped and ordered consistently.
+- Use explicit SQLAlchemy 2.x query patterns.
+- Prefer dependency injection for database sessions
+  and request-scoped dependencies.
+- Avoid duplicating business rules across services.
+- Keep functions focused on a single operation.
+
 ### 4.6 Pydantic Schemas
 
 Pydantic schemas must explicitly define accepted and returned data.
 
 Separate schemas should be used for different operations when their responsibilities differ.
 
+Current project terminology uses Clients rather than
+Customers in the business-facing API.
+
+Schema naming should follow the established module
+and domain terminology.
+
 Examples:
 
-- `CustomerCreate`
-- `CustomerUpdate`
-- `CustomerResponse`
-- `QuotationCreate`
-- `QuotationApproval`
+- `ClientCreate`
+- `ClientUpdate`
+- `ClientResponse`
+- `QuoteCreate`
+- `QuoteUpdate`
+- `QuoteResponse`
 
 Do not expose SQLAlchemy models directly as API responses.
 
@@ -233,6 +334,34 @@ Requirements:
 
 All tenant-owned queries must enforce the authorized tenant context.
 
+### Tenant-Aware Database Sessions
+
+Tenant-owned data must be accessed through the established
+tenant-aware database session mechanism.
+
+The current implementation uses:
+
+`app.db.tenant_session.TenantSession`
+
+The following rules are mandatory:
+
+- Use the authenticated tenant context.
+- Never accept a client-provided tenant identifier as
+  sufficient authorization.
+- Preserve tenant filtering when loading related entities.
+- Validate ownership before associating records from
+  different modules.
+- Avoid raw SQL and bulk operations that bypass
+  tenant-scoped protections.
+- Use platform-level database access only through
+  explicitly authorized platform workflows.
+
+Platform administrator privileges must not implicitly
+grant access to tenant business data.
+
+PostgreSQL Row-Level Security is not currently the
+primary tenant-isolation mechanism.
+
 ### 4.8 Database Migrations
 
 Alembic must manage database schema changes.
@@ -247,6 +376,20 @@ Requirements:
 - Schema changes must not be performed manually in production.
 
 Migration files must be committed to version control.
+
+The current migration workflow uses Alembic.
+
+Before considering a schema change complete:
+
+- Generate or update the appropriate migration.
+- Review generated SQL and migration operations.
+- Validate upgrade behavior.
+- Verify model and database schema consistency.
+- Consider existing tenant data and historical records.
+- Preserve migration history.
+
+Never delete or rewrite an already-applied migration
+without a controlled recovery procedure.
 
 ### 4.9 Financial Calculations
 
@@ -263,19 +406,40 @@ Requirements:
 - Avoid duplicate expense recognition.
 - Use transactions for operations involving multiple financial records.
 
+Additional financial rules:
+
+- Preserve the distinction between estimated and actual values.
+- Keep operational event completion separate from
+  financial settlement.
+- Avoid recalculating historical quotations using
+  subsequently modified catalog data.
+- Preserve financial traceability when correcting
+  completed operations.
+- Require the appropriate permission, reason, and audit
+  information for controlled financial corrections.
+- Use database transactions when multiple financial
+  records must remain consistent.
+
+Financial summaries must not be presented as complete
+accounting reconciliation unless that capability has
+been implemented and validated.
+
 Financial calculations must be implemented in reusable backend services and covered by dedicated tests.
 
 ## 5. Frontend Development Standards
 
 ### 5.1 Technology
 
-The frontend will use:
+The frontend currently uses:
 
-- Next.js.
-- React.
+- Next.js 16.
+- React 19.
 - TypeScript.
-- Tailwind CSS.
-- shadcn/ui.
+- Tailwind CSS v4.
+- Radix UI and shadcn/ui components.
+- Lucide React icons.
+- next-intl for internationalization.
+- ESLint for linting.
 
 ### 5.2 Feature-Based Organization
 
@@ -287,22 +451,29 @@ Suggested structure:
 frontend/
 └── src/
     ├── app/
+    │   ├── [locale]/
+    │   │   ├── (platform)/
+    │   │   └── (tenant)/
+    │   └── api/
     ├── components/
-    │   ├── ui/
-    │   └── shared/
-    ├── features/
-    │   ├── customers/
-    │   ├── quotations/
-    │   ├── events/
-    │   ├── workforce/
-    │   ├── payments/
-    │   └── expenses/
-    ├── hooks/
-    ├── lib/
-    ├── services/
-    ├── types/
-    └── i18n/
+    │   ├── layout/
+    │   └── ...
+    ├── i18n/
+    └── lib/
 ```
+
+The current frontend uses the Next.js App Router,
+localized route segments, and route groups to separate
+platform and tenant-facing application areas.
+
+Shared UI components belong in the components directory.
+
+API communication and reusable application utilities
+belong in the lib directory.
+
+New directories should follow the existing structure
+rather than introducing an alternative feature architecture
+without a clear benefit.
 
 The final structure may be adjusted as the frontend grows.
 
@@ -321,6 +492,16 @@ Requirements:
 - Use React Server Components where appropriate.
 - Use Client Components only when browser interaction or client-side state requires them.
 
+Additional conventions:
+
+- Use `"use client"` only when client-side behavior requires it.
+- Keep API communication out of presentational components
+  whenever practical.
+- Use the established shared layout and modal components.
+- Prefer the existing navigation and routing abstractions.
+- Avoid duplicating API request and error-handling logic.
+- Preserve consistent loading, empty, success, and error states.
+
 ### 5.4 TypeScript
 
 TypeScript must be used throughout the frontend.
@@ -334,6 +515,15 @@ Requirements:
 - Avoid unsafe type assertions.
 - Keep frontend types aligned with backend API contracts.
 
+Additional conventions:
+
+- Keep API response types explicit.
+- Avoid duplicating types unnecessarily.
+- Use the established API client types and error handling.
+- Handle optional fields and nullable values explicitly.
+- Do not suppress TypeScript errors merely to make
+  a build pass.
+
 ### 5.5 API Communication
 
 Frontend API communication must use a centralized service layer.
@@ -346,6 +536,29 @@ Requirements:
 - Normalize API errors.
 - Handle loading, success, empty, and error states.
 - Avoid placing authorization decisions exclusively in frontend code.
+
+### Backend-for-Frontend Communication
+
+The frontend communicates with the backend through
+Next.js Route Handlers.
+
+The shared API client uses internal routes under:
+
+`/api/backend/`
+
+Authentication and session handling are coordinated
+through server-side routes and HttpOnly cookies.
+
+Requirements:
+
+- Use the shared `apiRequest` client for tenant API calls
+  whenever applicable.
+- Do not duplicate authentication refresh logic.
+- Do not expose access or refresh tokens to browser JavaScript.
+- Preserve same-origin credential handling.
+- Keep backend authorization as the source of truth.
+- Do not bypass the established BFF architecture
+  through direct browser-to-backend requests.
 
 The backend remains the source of truth for permissions and business rules.
 
@@ -362,6 +575,20 @@ Requirements:
 - Avoid duplicating large blocks of styling.
 - Keep tenant branding configurable rather than hardcoded.
 
+The current interface uses shared design conventions:
+
+- Primary color: `#173d35`.
+- Secondary color: `#d6a45d`.
+- Background color: `#f5f6f2`.
+- Domine as the primary display typography.
+
+New interfaces should reuse the existing design system
+and shared components rather than introducing unrelated
+visual conventions.
+
+Use Lucide React icons and maintain consistent
+interaction, spacing, and responsive behavior.
+
 ### 5.7 Internationalization
 
 All user-facing text must support the application's localization strategy.
@@ -375,7 +602,25 @@ Requirements:
 - Use the tenant's configured timezone for business dates and times.
 - Generate PDFs in the selected language where supported.
 
-The initial default locale and timezone must follow tenant configuration.
+The current application supports the following locale routes:
+
+- Portuguese (`pt`).
+- Spanish (`es`).
+- English (`en`).
+
+The initial application defaults include:
+
+- Currency: EUR.
+- Business timezone: Europe/Madrid.
+
+These defaults must not be confused with a complete
+tenant-specific localization settings system.
+
+All new user-facing text must use next-intl translation
+messages rather than hardcoded strings.
+
+Translation coverage must be maintained across all
+supported locales when adding or modifying interface text.
 
 ## 6. Naming Conventions
 
@@ -401,6 +646,25 @@ The initial default locale and timezone must follow tenant configuration.
 | Types and interfaces | PascalCase | `QuotationResponse` |
 | Constants | UPPER_SNAKE_CASE | `DEFAULT_PAGE_SIZE` |
 
+### Additional Naming Rules
+
+Backend:
+
+- Use domain terminology consistently.
+- Prefer `client` over `customer` in new client-management
+  code and API contracts.
+- Use `quote` where it matches the established quotation
+  module terminology.
+
+Frontend:
+
+- Use kebab-case for route and directory names where
+  consistent with the existing App Router structure.
+- Use PascalCase for React component files.
+- Use camelCase for hooks, utilities, and functions.
+- Keep translation keys consistent with their message
+  namespace and feature responsibility.
+
 Naming must communicate intent and business meaning.
 
 ## 7. Error Handling
@@ -419,9 +683,15 @@ The backend must distinguish between:
 - Conflict errors.
 - Unexpected internal errors.
 
-Expected application errors should use consistent response structures.
+Expected business errors should be raised through
+the established application exception patterns.
 
-Unexpected exceptions must be handled by centralized error handling and must not expose internal details.
+Routers must translate application outcomes into
+appropriate HTTP responses without duplicating
+business validation.
+
+Unexpected errors must not expose SQL statements,
+stack traces, secrets, or internal infrastructure details.
 
 ### 7.2 Frontend
 
@@ -433,6 +703,15 @@ The frontend must:
 - Provide clear validation feedback.
 - Handle expired sessions consistently.
 - Distinguish between network failures and application errors.
+
+The frontend should use the shared `ApiError` abstraction
+and centralized API response handling.
+
+Authentication expiration must use the existing session
+refresh mechanism.
+
+Do not implement independent refresh-token workflows
+inside individual pages or components.
 
 ## 8. Security Requirements During Development
 
@@ -450,6 +729,20 @@ Mandatory rules:
 - Protect file uploads and downloads.
 - Use secure password and session handling.
 - Add security tests for sensitive operations.
+
+Additional mandatory requirements:
+
+- Keep platform administration separate from tenant access.
+- Validate tenant ownership when associating related records.
+- Preserve permission checks in backend services and endpoints.
+- Do not expose internal database identifiers as a substitute
+  for authorization.
+- Treat imported, uploaded, and externally supplied data
+  as untrusted input.
+- Preserve historical quotation snapshots.
+- Require controlled authorization and traceability
+  for financial corrections.
+- Never assume that hiding a UI action enforces a permission.
 
 Security requirements are detailed in `SECURITY.md`.
 
@@ -476,6 +769,34 @@ Frontend tests must cover:
 - Loading and error states.
 - Feature-level workflows.
 
+### Current Testing Practices
+
+Backend automated testing uses Pytest with PostgreSQL.
+
+The project has a dedicated test database configuration
+through `TEST_DATABASE_URL`.
+
+Backend changes should include tests for:
+
+- Tenant isolation.
+- Permission enforcement.
+- Ownership validation.
+- Transaction behavior.
+- Business rule enforcement.
+- Error and conflict scenarios.
+
+Frontend validation currently includes:
+
+- `npm run lint`
+- `npx tsc --noEmit`
+- `npm run build`
+
+Comprehensive frontend component and end-to-end automation
+remain future improvements.
+
+See `TESTING.md` for the current testing strategy
+and implementation status.
+
 Critical end-to-end workflows must be tested before production releases.
 
 See `TESTING.md`.
@@ -486,28 +807,48 @@ The project should use automated tools to maintain code quality.
 
 ### 10.1 Backend
 
-Recommended tools:
+Current tools:
 
 - Ruff for linting and formatting.
 - Pytest for automated tests.
-- Mypy or an equivalent static type checker where appropriate.
-- Coverage reporting.
-- Dependency vulnerability scanning.
+- uv for dependency and environment management.
+- Alembic for database migrations.
+
+Additional tools such as Mypy and dependency vulnerability
+scanning may be evaluated when justified.
+
+The project does not currently enforce a separate
+static type-checking pipeline through Mypy.
 
 ### 10.2 Frontend
 
-Recommended tools:
+Current tools:
 
-- ESLint.
+- ESLint for linting.
+- TypeScript compiler for type checking.
+- Next.js production build for build validation.
+- npm for frontend package management.
+
+The following tools are not currently configured
+as part of the frontend test pipeline:
+
 - Prettier.
-- TypeScript compiler checks.
-- Vitest or an equivalent component testing framework.
-- Playwright or an equivalent end-to-end testing framework.
-- Dependency vulnerability scanning.
+- Vitest.
+- React Testing Library.
+- Playwright.
 
-Exact tool versions and configurations must be defined during project setup.
+They may be introduced when automated frontend
+and end-to-end testing becomes a project priority.
 
 ### 10.3 Continuous Integration
+Automated CI/CD workflows are not currently configured.
+
+The checks described in this section represent the
+expected future quality pipeline.
+
+Until CI is implemented, developers must execute
+the relevant validation commands locally before
+considering a change complete.
 
 CI pipelines should execute:
 
@@ -554,6 +895,23 @@ Suggested commit types:
 - `chore`: Maintenance and tooling.
 - `security`: Security-related changes.
 
+### Repository Workflow
+
+Changes should be grouped by logical responsibility.
+
+Avoid combining unrelated feature development,
+database migrations, refactoring, and documentation
+changes in a single commit when they can be reviewed
+independently.
+
+Before committing, review:
+
+- Changed files.
+- Unintended generated files.
+- Environment files and secrets.
+- Database migration consistency.
+- Test and quality-check results.
+
 Commits should be small enough to review and describe one coherent change.
 
 ## 12. Pull Request and Code Review
@@ -569,6 +927,13 @@ Before merging a change, review:
 - Whether translations are included.
 - Whether documentation needs updating.
 - Whether secrets or sensitive data were introduced accidentally.
+- Whether existing architectural patterns were preserved.
+- Whether API routers remain free of business logic.
+- Whether tenant-aware database access is maintained.
+- Whether historical financial and quotation data remain consistent.
+- Whether all supported locale translations were updated.
+- Whether the change introduces unimplemented assumptions into documentation.
+- Whether local lint, type-checking, tests, and build validation were executed as applicable.
 
 Security-sensitive changes must receive additional scrutiny.
 
@@ -586,6 +951,20 @@ Examples:
 - New environment variables: update deployment documentation and `.env.example`.
 - API changes: update the API documentation.
 - New test procedures: update `TESTING.md`.
+
+Documentation changes must distinguish between:
+
+- Implemented and validated functionality.
+- Implemented functionality with incomplete workflows.
+- Planned functionality.
+- Deferred technical decisions.
+
+A feature must not be described as production-ready
+only because its backend or frontend implementation exists.
+
+Business behavior, API contracts, permissions,
+database constraints, and operational requirements
+must remain consistent across documentation.
 
 Documentation must describe implemented behavior accurately and must not present planned functionality as already available.
 
@@ -606,9 +985,37 @@ The recommended workflow for each feature is:
 11. Review documentation.
 12. Commit the completed change.
 
+### Practical Implementation Rules
+
+Before modifying an existing feature:
+
+1. Inspect the current implementation.
+2. Identify existing services, repositories, schemas,
+   components, and translation keys.
+3. Reuse existing patterns whenever appropriate.
+4. Identify affected permissions and tenant boundaries.
+5. Check whether a database migration is required.
+6. Implement the smallest coherent change.
+7. Run focused tests and quality checks.
+8. Run broader validation when the change affects
+   shared behavior or multiple modules.
+
+Avoid replacing complete files when a targeted modification
+is sufficient.
+
+Preserve unrelated existing functionality and avoid
+unnecessary refactoring during feature implementation.
+
 Features should be implemented in small, verifiable increments.
 
 ## 15. Final Principles
+The existing implementation is the primary reference for architectural conventions.
+
+New development must preserve the established separation between API, services, repositories, models, and schemas.
+
+Tenant isolation, backend authorization, financial integrity, historical data consistency, and localization are mandatory considerations for every relevant feature.
+
+The project should evolve incrementally, prioritizing validated business workflows over premature infrastructure or architectural complexity.
 
 The CaterFlow codebase must prioritize clarity, correctness, security, and maintainability.
 
